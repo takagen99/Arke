@@ -287,6 +287,16 @@ on_off_row!(
     warn_extension_change
 );
 
+// File operations › Archives.
+on_off_row!(
+    archives_in_split,
+    Icon::Split,
+    t!("settings.archives_in_split"),
+    Some(t!("settings.archives_in_split_desc")),
+    "archives-in-split",
+    archives_in_split
+);
+
 // Integration › Other programs.
 
 /// What the external copy program's empty field shows: its syntax by example (`external.rs`).

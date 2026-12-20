@@ -298,6 +298,7 @@ fn every_page_is_searched(cx: &mut TestAppContext) {
                 "settings.fast_recycle",
                 "settings.confirm_recycle",
                 "settings.warn_extension",
+                "settings.archives_in_split",
             ],
         ),
         (

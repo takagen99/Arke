@@ -646,6 +646,43 @@ fn an_archive_opens_in_the_other_pane_from_its_menu(cx: &mut TestAppContext) {
     assert!(world.shell.opened.lock().is_empty());
 }
 
+/// With Settings › File operations › "Open archives in the split pane", Enter on an archive Arke
+/// goes into opens it in the other pane, and the list stays where it is; turned off, it opens here.
+#[gpui::test]
+#[cfg_attr(not(windows), ignore = "written with Windows paths")]
+fn an_archive_opens_in_the_split_pane_when_set(cx: &mut TestAppContext) {
+    use crate::settings::SettingsStore;
+    let world = World::new();
+    world.shell.folder_types.lock().push("zip");
+    let (ws, view, cx) = world.window(cx, r"C:\t");
+    let set = |cx: &mut VisualTestContext, on: bool| {
+        cx.update(|_, cx| {
+            SettingsStore::global(cx)
+                .update(cx, |s, cx| s.update(|st| st.archives_in_split = on, cx));
+        });
+    };
+    set(cx, true);
+    click_drawn(cx, "name:pack.zip");
+    cx.simulate_keystrokes("enter");
+    let deadline = Instant::now() + Duration::from_secs(20);
+    while ws.update(cx, |ws, _| ws.pane_views().len()) < 2 {
+        assert!(Instant::now() < deadline, "no second pane");
+        cx.run_until_parked();
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    let panes = ws.update(cx, |ws, _| ws.pane_views());
+    let pane = panes.iter().find(|pane| **pane != view).unwrap();
+    wait_until(cx, pane, "in the other pane", loaded(ROOTS[0]));
+    assert!(view.update(cx, |v, _| loaded(r"C:\t")(v)), "the list stays");
+
+    // Off: into it, here.
+    set(cx, false);
+    click_drawn(cx, "name:pack.zip");
+    cx.simulate_keystrokes("enter");
+    wait_until(cx, &view, "into it here", loaded(ROOTS[0]));
+    assert!(world.shell.opened.lock().is_empty());
+}
+
 /// "Open as a folder" goes in whatever the program for the type is; with several, each gets a tab.
 #[gpui::test]
 #[cfg_attr(not(windows), ignore = "written with Windows paths")]

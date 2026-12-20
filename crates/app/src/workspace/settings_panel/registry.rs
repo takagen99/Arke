@@ -132,6 +132,7 @@ pub(super) enum GroupId {
     Sidebar,
     Copy,
     Delete,
+    Archives,
     SearchTop,
     Index,
     Scope,
@@ -274,6 +275,11 @@ pub(super) static GROUPS: &[GroupDef] = &[
         GroupId::Delete,
         PageId::FileOps,
         Some("settings.group_delete"),
+    ),
+    GroupDef::boxed(
+        GroupId::Archives,
+        PageId::FileOps,
+        Some("settings.group_archives"),
     ),
     GroupDef::boxed(GroupId::SearchTop, PageId::Search, None),
     GroupDef::boxed(
@@ -1185,6 +1191,14 @@ pub(super) static ROWS: &[Row] = &[
     )
     .words(&["rename"])
     .holds(on_off!(warn_extension_change)),
+    Row::new(
+        (P::FileOps, G::Archives, 10),
+        "archives-in-split",
+        "settings.archives_in_split",
+        files::archives_in_split,
+    )
+    .words(&["zip", "7z", "archive", "split", "pane", "double-click"])
+    .holds(on_off!(archives_in_split)),
     // Search.
     Row::new(
         (P::Search, G::SearchTop, 10),
