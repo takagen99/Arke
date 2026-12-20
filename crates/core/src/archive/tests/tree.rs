@@ -283,6 +283,7 @@ fn a_zip_gives_the_dates_extracting_does() {
         cancel: &cancel,
         progress: &|_| {},
         local_time: &dates::east_of_utc,
+        packing: Packing::default(),
     };
     compress(&[file], &zip, &options).unwrap();
     let tree = tree_of(&zip);

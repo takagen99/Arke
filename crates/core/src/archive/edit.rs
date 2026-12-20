@@ -29,9 +29,9 @@ use super::records::{
 };
 use super::split::end_records;
 use super::{
-    Adding, ArchiveError, ArchiveKind, CompressOptions, Entry, ExtractProgress, Lock, Unchangeable,
-    archive_kind, byte_split, collect, disk_full, has_room, room_for, safe_relative_path,
-    total_size, zip_error, zip_method,
+    Adding, ArchiveError, ArchiveKind, CompressOptions, Entry, ExtractProgress, Lock, Packing,
+    Unchangeable, archive_kind, byte_split, collect, disk_full, has_room, room_for,
+    safe_relative_path, total_size, zip_error, zip_method,
 };
 use crate::path::validate_file_name;
 #[cfg(test)]
@@ -1118,6 +1118,7 @@ impl Rewrite<'_> {
             cancel: self.opts.cancel,
             progress: self.opts.progress,
             local_time: self.opts.local_time,
+            packing: Packing::default(),
         };
         let mut adding = Adding::new(size.saturating_add(total_size(self.entries)), &compress);
         adding.lock = lock;

@@ -102,7 +102,7 @@ flate2 = "1"
 # 7z in pure Rust (Apache-2.0): exact Unicode names, byte progress and cancel, and it works on
 # Windows 10, whose tar.exe has no LZMA. Also BZip2 and Deflate, and AES-256 passwords (#346).
 # Not zstd: 7-Zip itself doesn't write it (only forks do), and it would be the C library.
-sevenz-rust2 = { version = "0.25", default-features = false, features = ["ppmd", "bzip2", "deflate", "aes256"] }
+sevenz-rust2 = { version = "0.25", default-features = false, features = ["ppmd", "bzip2", "deflate", "aes256", "compress"] }
 # Thumbnails and previews; same version as gpui so decoded frames can be handed over directly.
 # These are all the formats in the build (gpui's patched copies ask for no others). `ico`: icon
 # files are images to `filetype`, and the preview pane decodes them.

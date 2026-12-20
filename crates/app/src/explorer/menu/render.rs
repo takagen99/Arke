@@ -48,6 +48,64 @@ pub(crate) fn access_text(label: SharedString, access: Option<Access>, cues: Cue
         .into_any_element()
 }
 
+/// A row's key that isn't a letter of its words, drawn at the row's right edge where the menu's
+/// shortcuts are ("Enter", "Alt+Enter"), rather than as `(Q)` after the text: underlined while
+/// the underlines are shown, as the keys in the words are. Not for a row that has a shortcut
+/// there already, and not in Chinese, Japanese, Korean and Thai, which write every key after the
+/// text. The row's words are then drawn without it ([`edge_access`]).
+pub(crate) fn edge_key(
+    access: Option<Access>,
+    has_shortcut: bool,
+    cues: Cues,
+) -> Option<AnyElement> {
+    let key = edge_access(access, has_shortcut)?.key;
+    if hides_trailing_key(Access { key, at: None }, cues, &rust_i18n::locale()) {
+        return None;
+    }
+    let text = SharedString::from(key.to_string());
+    let len = text.len();
+    let drawn = if cues.shown() {
+        let underline = HighlightStyle {
+            underline: Some(UnderlineStyle {
+                thickness: px(1.),
+                color: None,
+                wavy: false,
+            }),
+            ..HighlightStyle::default()
+        };
+        StyledText::new(text)
+            .with_highlights([(0..len, underline)])
+            .into_any_element()
+    } else {
+        text.into_any_element()
+    };
+    Some(
+        div()
+            .flex_none()
+            .pl(theme::s_16())
+            .text_size(theme::fs_12())
+            .text_color(theme::text_subtle())
+            .child(drawn)
+            .into_any_element(),
+    )
+}
+
+/// The key [`edge_key`] draws at the right edge, if this row's goes there.
+pub(crate) fn edge_access(access: Option<Access>, has_shortcut: bool) -> Option<Access> {
+    access.filter(|a| {
+        a.at.is_none() && !has_shortcut && !super::access::writes_key_after(&rust_i18n::locale())
+    })
+}
+
+/// The access for the row's words: none when [`edge_access`] puts its key at the right edge.
+pub(crate) fn words_access(access: Option<Access>, has_shortcut: bool) -> Option<Access> {
+    if edge_access(access, has_shortcut).is_some() {
+        None
+    } else {
+        access
+    }
+}
+
 /// The widest a menu gets, whatever its rows say.
 pub(crate) fn widest() -> Pixels {
     crate::theme::scaled_px(420.)
@@ -865,8 +923,13 @@ impl Explorer {
                     .min_w_0()
                     .truncate()
                     .when(bold, |d| d.font_weight(theme::FW_STRONG))
-                    .child(access_text(label, access, menu.cues)),
+                    .child(access_text(
+                        label,
+                        words_access(access, shortcut.is_some()),
+                        menu.cues,
+                    )),
             )
+            .children(edge_key(access, shortcut.is_some(), menu.cues))
             .children(shortcut.map(|s| {
                 div()
                     .flex_none()

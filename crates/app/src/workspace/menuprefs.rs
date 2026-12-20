@@ -183,7 +183,7 @@ pub(crate) const MENU_PREFS: &[MenuPref] = &[
     ),
     entry("terminal", Icon::Terminal, &["menu.open_terminal"]),
     entry("extract", Icon::Zip, &["menu.extract_here"]),
-    entry("archive", Icon::Zip, &["menu.compress"]),
+    entry("archive", Icon::Zip, &["menu.compress", "menu.compress_as"]),
     entry("set_background", Icon::Image, &["menu.set_background"]),
     entry("import_settings", Icon::Settings, &["menu.import_settings"]),
     entry(

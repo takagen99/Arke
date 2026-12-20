@@ -42,6 +42,7 @@ mod mark;
 mod rar_sums;
 mod records;
 mod sevenz;
+mod sevenz_write;
 mod split;
 mod system;
 mod take;
@@ -166,6 +167,13 @@ pub enum ArchiveError {
         /// Underlying error.
         #[source]
         source: io::Error,
+    },
+    /// The 7z being created could not be written.
+    #[error("{}", t!("archive.sevenz_failed", error = .source))]
+    WriteSevenZip {
+        /// Underlying error.
+        #[source]
+        source: sevenz_rust2::Error,
     },
     /// The file is not a valid 7z archive.
     #[error("{}", t!("archive.not_format", format = "7z", error = .source))]
@@ -859,6 +867,67 @@ pub struct CompressOptions<'a> {
     /// Converts a modified time to local (year, month, day, hour, minute, second); zip stores local
     /// time.
     pub local_time: &'a (dyn Fn(std::time::SystemTime) -> Option<[u16; 6]> + Sync),
+    /// What kind of archive is made, and with which password ("Compress to…").
+    pub packing: Packing<'a>,
+}
+
+/// The format of a new archive.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ArchiveFormat {
+    /// A zip: opens anywhere.
+    #[default]
+    Zip,
+    /// A 7z: LZMA2, smaller; AES-256 with a password.
+    SevenZip,
+}
+
+impl ArchiveFormat {
+    /// Its file name extension, without the dot.
+    #[must_use]
+    pub const fn extension(self) -> &'static str {
+        match self {
+            Self::Zip => "zip",
+            Self::SevenZip => "7z",
+        }
+    }
+}
+
+/// How hard a new archive is compressed.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum CompressLevel {
+    /// Quick, a bigger archive.
+    Fast,
+    /// What "Compress to" always did for a zip.
+    #[default]
+    Normal,
+    /// Slow, the smallest archive.
+    Smallest,
+}
+
+/// How a password protects a new zip (a 7z is always AES-256).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ZipEncryption {
+    /// The old method: weak, but every zip program opens it, Windows' own included.
+    #[default]
+    ZipCrypto,
+    /// AES-256: strong; not opened by Windows' own zip folders.
+    Aes256,
+}
+
+/// What a new archive is: its format, its compression and its password.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Packing<'a> {
+    /// Zip or 7z.
+    pub format: ArchiveFormat,
+    /// How hard it is compressed.
+    pub level: CompressLevel,
+    /// Encrypts the files with it; `None` (or empty) for none.
+    pub password: Option<&'a str>,
+    /// For a zip with a password.
+    pub zip_encryption: ZipEncryption,
+    /// For a 7z with a password: its list of files is encrypted too, so even their names need
+    /// the password.
+    pub hide_names: bool,
 }
 
 /// One item to put in the archive.
@@ -875,7 +944,8 @@ enum Entry {
     },
 }
 
-/// Compresses `sources` (files and folders in one folder) into `dest` (.zip).
+/// Compresses `sources` (files and folders in one folder) into `dest`, a zip or a 7z as
+/// `opts.packing` says, with its password if it has one.
 ///
 /// - Writes to `dest.partial` and renames on success; deleted on cancel or failure, so no
 ///   broken archive is left behind.
@@ -907,7 +977,11 @@ pub fn compress(
             path: dest.to_path_buf(),
         });
     }
-    let partial = dest.with_extension("zip.partial");
+    let partial = {
+        let mut name = dest.file_name().unwrap_or_default().to_os_string();
+        name.push(".partial");
+        dest.with_file_name(name)
+    };
     let file = fs::OpenOptions::new()
         .write(true)
         .create_new(true)
@@ -916,8 +990,21 @@ pub fn compress(
             path: partial.clone(),
             source,
         })?;
+    let packing = opts.packing;
+    let password = packing.password.filter(|p| !p.is_empty());
     let mut adding = Adding::new(total_size(&entries), opts);
-    let result = write_zip(file, &entries, &mut adding);
+    let result = match packing.format {
+        ArchiveFormat::Zip => {
+            adding.lock = password.map(|p| match packing.zip_encryption {
+                ZipEncryption::ZipCrypto => Lock::ZipCrypto(p),
+                ZipEncryption::Aes256 => Lock::Aes(zip::AesMode::Aes256, p),
+            });
+            write_zip(file, &entries, &mut adding)
+        }
+        ArchiveFormat::SevenZip => {
+            sevenz_write::write(file, &entries, &mut adding, password, packing.hide_names)
+        }
+    };
     let summary = CompressSummary {
         files: adding.progress.files,
         dirs: adding.dirs,
@@ -1168,7 +1255,7 @@ impl<'a> Adding<'a> {
             }
             match entry {
                 Entry::Dir { name, modified } => {
-                    let options = with_time(Self::options(), *modified, self.opts);
+                    let options = with_time(self.options(), *modified, self.opts);
                     zip.add_directory(name.as_str(), options)
                         .map_err(|source| ArchiveError::Zip { source })?;
                     self.dirs += 1;
@@ -1183,7 +1270,7 @@ impl<'a> Adding<'a> {
                         self.skipped.push(path.clone());
                         continue;
                     };
-                    let options = Self::options().large_file(*size >= u64::from(u32::MAX));
+                    let options = self.options().large_file(*size >= u64::from(u32::MAX));
                     let options = with_time(options, *modified, self.opts);
                     if !self.add_file(zip, (path.as_path(), file), (name, *size), options)? {
                         return Ok(false);
@@ -1194,9 +1281,15 @@ impl<'a> Adding<'a> {
         Ok(true)
     }
 
-    fn options() -> zip::write::SimpleFileOptions {
-        zip::write::SimpleFileOptions::default()
-            .compression_method(zip::CompressionMethod::Deflated)
+    /// Deflate, at the level asked for (Normal: the deflater's own default, as always).
+    fn options(&self) -> zip::write::SimpleFileOptions {
+        let options = zip::write::SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Deflated);
+        match self.opts.packing.level {
+            CompressLevel::Fast => options.compression_level(Some(1)),
+            CompressLevel::Normal => options,
+            CompressLevel::Smallest => options.compression_level(Some(9)),
+        }
     }
 
     /// Adds one file (its path, for messages, and the file itself) under a name; its size is what
@@ -2410,6 +2503,7 @@ mod tests {
     #[cfg(windows)]
     mod motw;
     mod one_line;
+    mod packing;
     mod parallel;
     mod sniff;
     mod split_sets;
@@ -2505,6 +2599,7 @@ mod tests {
             cancel: &cancel,
             progress: &progress,
             local_time: &fixed_local_time,
+            packing: Packing::default(),
         };
         let summary = compress(&[src.clone(), sb.0.join("x.txt")], &dest, &opts).unwrap();
         assert_eq!(

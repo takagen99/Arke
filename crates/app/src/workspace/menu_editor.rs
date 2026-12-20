@@ -1716,20 +1716,21 @@ mod tests {
         assert!(!s.menu_layout.is_empty());
     }
 
-    /// Let go between "Open" and "Open as folder", which move as one, a row lands below both, where
-    /// the line is drawn.
+    /// Let go between "Open", "Open as folder" and "Open in split pane", which move as one, a row
+    /// lands below all three, where the line is drawn.
     #[test]
     fn a_row_lands_below_rows_that_move_as_one() {
         let mut s = Settings::default();
         let shown = menu_sample(MenuKind::File, &s);
         let rows = rows_of(&shown);
         assert_eq!(landing(&rows, 0), 0, "above Open");
-        assert_eq!(landing(&rows, 1), 2);
-        assert_eq!(landing(&rows, 2), 2);
+        assert_eq!(landing(&rows, 1), 3);
+        assert_eq!(landing(&rows, 2), 3);
+        assert_eq!(landing(&rows, 3), 3);
         assert_eq!(landing(&rows, rows.len()), rows.len());
         let properties = MenuOwner::Entry("properties");
         drop_row(&mut s, MenuKind::File, &dragged(properties.clone()), 1);
-        assert_eq!(at(MenuKind::File, &s, &properties), 2);
+        assert_eq!(at(MenuKind::File, &s, &properties), 3);
     }
 
     /// What the menu of `kind` shows, the icon row aside: each row's label, "—" for a line.

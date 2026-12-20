@@ -718,6 +718,7 @@ fn files_are_added_under_the_same_protection() {
         cancel: &cancel,
         progress: &|_| {},
         local_time: &dates::east_of_utc,
+        packing: Packing::default(),
     };
     let entries = [Entry::File {
         path: file,

@@ -2136,6 +2136,11 @@ const TEST_HOOKS: &[(&str, &str)] = &[
         REACHES,
     ),
     ("app/workspace/dialogs.rs net_dialog_for_test", REACHES),
+    ("app/workspace/dialogs.rs compress_dialog_for_test", REACHES),
+    // Asks as "Compress to…" in a pane's menu does, for the keyboard check of every dialog.
+    ("app/workspace/dialogs.rs ask_compress_for_test", REACHES),
+    ("app/compress_dialog.rs inputs_for_test", REACHES),
+    ("app/archive_password.rs input_for_test", REACHES),
     // Asks as an extraction does, without a real encrypted archive to extract.
     ("app/workspace/dialogs.rs ask_password_for_test", REACHES),
     ("app/workspace/home_page.rs home_card_drag_for_test", MOTION),
