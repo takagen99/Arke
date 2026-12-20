@@ -799,16 +799,26 @@ impl Explorer {
     /// Windows opens with Arke itself isn't handed over: that would only start Arke with it again,
     /// over and over (#913); the tab says so instead.
     pub(super) fn open_file(&self, path: PathBuf, cx: &mut App) {
-        self.open_file_sorted(path, Some(self.sort), cx);
+        // Settings › File operations › Archives: one Arke goes into opens in the other pane.
+        let in_split = crate::settings::SettingsStore::try_global(cx)
+            .is_some_and(|s| s.read(cx).settings.archives_in_split);
+        self.open_file_sorted(path, Some(self.sort), in_split, cx);
     }
 
     /// [`Self::open_file`] for a file that isn't in the folder shown, which has no view order to
     /// step in: a recent file on Home, a favorite file in the sidebar (#348).
     pub(crate) fn open_file_elsewhere(&self, path: PathBuf, cx: &mut App) {
-        self.open_file_sorted(path, None, cx);
+        self.open_file_sorted(path, None, false, cx);
     }
 
-    fn open_file_sorted(&self, path: PathBuf, sort: Option<arke_core::SortSpec>, cx: &mut App) {
+    /// `in_split`: an archive Arke goes into opens in the other pane rather than in this one.
+    fn open_file_sorted(
+        &self,
+        path: PathBuf,
+        sort: Option<arke_core::SortSpec>,
+        in_split: bool,
+        cx: &mut App,
+    ) {
         if arke_core::archive_path::in_archive(&path) {
             self.open_packed(vec![path], cx);
             return;
@@ -825,7 +835,16 @@ impl Explorer {
             if let Some(folder) = archive
                 && opens_here(&*shell, &path)
             {
-                let _ = tx.send(AppEvent::OpenFolder(folder));
+                let event = if in_split {
+                    let how = EnterIn::Split;
+                    AppEvent::EnterArchives {
+                        folders: vec![folder],
+                        how,
+                    }
+                } else {
+                    AppEvent::OpenFolder(folder)
+                };
+                let _ = tx.send(event);
                 return;
             }
             if shortcut && let Some((target, true)) = shell.shortcut_target(&path) {
