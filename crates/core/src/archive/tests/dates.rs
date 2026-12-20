@@ -90,6 +90,7 @@ fn a_zip_gives_back_the_dates_it_was_made_with() {
         cancel: &cancel,
         progress: &|_| {},
         local_time: &east_of_utc,
+        packing: Packing::default(),
     };
     compress(&[sb.0.join("d")], &zip, &options).unwrap();
     for workers in [1, 4] {

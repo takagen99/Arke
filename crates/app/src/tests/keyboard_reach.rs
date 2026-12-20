@@ -404,6 +404,16 @@ const SURFACES: &[Surface] = &[
         sources: &["dialog:archive-password"],
     },
     Surface {
+        name: "compress to",
+        kind: Kind::Dialog,
+        open: |ws, cx| {
+            ws.update_in(cx, |ws, window, cx| {
+                ws.ask_compress_for_test(PathBuf::from(r"C:\w\a.txt"), window, cx);
+            });
+        },
+        sources: &["dialog:compress-dialog"],
+    },
+    Surface {
         name: "empty the Recycle Bin",
         kind: Kind::Dialog,
         open: |ws, cx| {
@@ -1343,6 +1353,7 @@ keyboard_reach_tests! {
     name_conflict_by_keyboard => "name conflict",
     network_drive_by_keyboard => "network drive",
     archive_password_by_keyboard => "archive password",
+    compress_to_by_keyboard => "compress to",
     empty_bin_by_keyboard => "empty the Recycle Bin",
     workspaces_by_keyboard => "workspaces",
     #[cfg_attr(not(windows), ignore = "the uninstaller is Windows only")]

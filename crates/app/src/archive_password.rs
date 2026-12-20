@@ -3,7 +3,7 @@
 //!
 //! The password lives only in this dialog's input and the extraction it starts, or for an archive
 //! that is open as a folder in memory ([`arke_core::archive_service`]): never logged, never saved,
-//! not copyable. A wrong one brings the dialog back at once (the password is checked before
+//! not copyable while it is hidden ("Show password" shows it as typed). A wrong one brings the dialog back at once (the password is checked before
 //! anything is extracted) with that said and the input empty, without the opening motion, so it
 //! reads as the same dialog staying open.
 
@@ -60,6 +60,10 @@ pub(crate) enum ArchivePasswordEvent {
     Closed,
 }
 
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "independent facts about one dialog: wrong, appearing, leaving, shown as typed"
+)]
 pub(crate) struct ArchivePasswordDialog {
     /// The archive's file name.
     name: String,
@@ -71,6 +75,8 @@ pub(crate) struct ArchivePasswordDialog {
     leaving: bool,
     /// What the button does with the password.
     ok: String,
+    /// The password is shown as typed rather than as dots.
+    show: bool,
     focus: FocusHandle,
     password: Entity<TextInput>,
     _input: Subscription,
@@ -104,6 +110,7 @@ impl ArchivePasswordDialog {
             appear: !wrong,
             leaving: false,
             ok: t!("archive_password.ok").into_owned(),
+            show: false,
             focus: cx.focus_handle(),
             password,
             _input: input,
@@ -158,6 +165,19 @@ impl ArchivePasswordDialog {
         cx.emit(ArchivePasswordEvent::Closed);
     }
 
+    /// Shows the password as typed, or as dots again; the keyboard stays where it was.
+    fn set_show(&mut self, show: bool, cx: &mut Context<Self>) {
+        self.show = show;
+        self.password
+            .update(cx, |input, cx| input.set_masked(!show, cx));
+        cx.notify();
+    }
+
+    #[cfg(test)]
+    pub(crate) fn input_for_test(&self) -> Entity<TextInput> {
+        self.password.clone()
+    }
+
     /// Whether it fades in. Kept for tests: the motion isn't in what a screen reader reads, and
     /// tests run without animations.
     #[cfg(test)]
@@ -194,6 +214,18 @@ impl Render for ArchivePasswordDialog {
         )
         .when(crate::a11y::active(), |d| {
             d.child(crate::a11y::end_label_scope())
+        })
+        .child({
+            let this = cx.entity().downgrade();
+            crate::components::Checkbox::new(
+                "archive-password-show",
+                t!("archive_password.show").into_owned(),
+                self.show,
+            )
+            .key_stop()
+            .on_toggle(move |want, _, cx| {
+                let _ = this.update(cx, |this, cx| this.set_show(want, cx));
+            })
         })
         .when(self.wrong, |d| {
             let wrong = t!("archive_password.wrong").into_owned();

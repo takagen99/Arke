@@ -331,6 +331,12 @@ impl TextInput {
         self.max_len = Some(units);
     }
 
+    /// Whether it is a password field, drawn as dots.
+    #[must_use]
+    pub const fn is_masked(&self) -> bool {
+        self.masked
+    }
+
     /// Make this a password field: content drawn as dots, copy and cut do nothing (passwords stay
     /// off the clipboard).
     pub fn set_masked(&mut self, masked: bool, cx: &mut Context<Self>) {

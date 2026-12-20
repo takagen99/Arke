@@ -752,6 +752,10 @@ impl Explorer {
             .all(|(path, dir)| !dir && as_folder(path).is_some())
         {
             entries.push(item(t!("menu.open_as_folder"), None, C::OpenAsFolder));
+            // One archive also opens in the other pane, as a folder to drag out of (#515).
+            if single {
+                entries.push(item(t!("menu.open_in_split"), None, C::OpenInSplit));
+            }
         }
         if all_folders {
             entries.push(item(
@@ -861,6 +865,11 @@ impl Explorer {
                 lab_with("compress", t!("menu.compress", name = zip), &zip),
                 None,
                 C::Compress,
+            ));
+            entries.push(item(
+                lab("compress_as", t!("menu.compress_as")),
+                None,
+                C::CompressAs,
             ));
             entries.push(item(
                 lab("move_new", t!("menu.move_to_new_folder")),
@@ -1262,7 +1271,7 @@ fn pref_key(entry: &MenuEntry) -> Option<&'static str> {
             C::TogglePin => Some("pin"),
             C::OpenTerminal => Some("terminal"),
             C::ExtractToFolder | C::ExtractHere | C::ExtractAll => Some("extract"),
-            C::Compress => Some("archive"),
+            C::Compress | C::CompressAs => Some("archive"),
             C::CopyToPeer | C::MoveToPeer => Some("panes"),
             C::GoToLinkTarget
             | C::OpenFileLocation
@@ -1377,6 +1386,7 @@ const fn local_only(command: &MenuCommand) -> bool {
         command,
         C::OpenTerminal
             | C::Compress
+            | C::CompressAs
             | C::ExtractToFolder
             | C::ExtractHere
             | C::SetBackground
@@ -1455,7 +1465,10 @@ const fn not_in_archive(command: &MenuCommand) -> bool {
     use MenuCommand as C;
     // Properties shows what the archive says, without asking the system; the others are given a
     // copy on the disk.
-    let there = matches!(command, C::Properties | C::Compress | C::ChooseApp);
+    let there = matches!(
+        command,
+        C::Properties | C::Compress | C::CompressAs | C::ChooseApp
+    );
     (local_only(command) && !there) || matches!(command, C::GoToLinkTarget)
 }
 

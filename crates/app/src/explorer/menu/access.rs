@@ -253,49 +253,49 @@ mod access_tests {
     const MENUS: &[(&str, &str)] = &[
         (
             "folder",
-            "open open_tab new search_folder fav_add terminal compress move_new new_window shelf \
+            "open open_tab new search_folder fav_add terminal compress compress_as move_new new_window shelf \
          copy_path reveal props more new_folder cut copy rename delete copy_rel link keep \
          free",
         ),
         (
             "folder_rm",
-            "open open_tab new search_folder fav_remove terminal compress move_new new_window \
+            "open open_tab new search_folder fav_remove terminal compress compress_as move_new new_window \
          shelf copy_path reveal props more new_folder cut copy rename delete copy_rel link \
          keep free",
         ),
         (
             "file_archive",
-            "open compress move_new choose_app fav_file_add shelf copy_path reveal props more cut \
+            "open compress compress_as move_new choose_app fav_file_add shelf copy_path reveal props more cut \
          copy rename delete extract_to extract_here copy_rel link keep free",
         ),
         (
             "file_archive_rm",
-            "open compress move_new choose_app fav_file_remove shelf copy_path reveal props more \
+            "open compress compress_as move_new choose_app fav_file_remove shelf copy_path reveal props more \
          cut copy rename delete extract_to extract_here copy_rel link keep free",
         ),
         (
             "files_archives",
-            "open compress move_new shelf copy_path reveal props more cut copy rename delete \
+            "open compress compress_as move_new shelf copy_path reveal props more cut copy rename delete \
          extract_each extract_here copy_rel keep free",
         ),
         (
             "file_image",
-            "open compress move_new choose_app fav_file_add shelf copy_path reveal props more cut \
+            "open compress compress_as move_new choose_app fav_file_add shelf copy_path reveal props more cut \
          copy rename delete set_bg copy_rel link keep free",
         ),
         (
             "file_image_rm",
-            "open compress move_new choose_app fav_file_remove shelf copy_path reveal props more \
+            "open compress compress_as move_new choose_app fav_file_remove shelf copy_path reveal props more \
          cut copy rename delete set_bg copy_rel link keep free",
         ),
         (
             "file_json",
-            "open compress move_new choose_app fav_file_add shelf copy_path reveal props more cut \
+            "open compress compress_as move_new choose_app fav_file_add shelf copy_path reveal props more cut \
          copy rename delete import copy_rel link keep free",
         ),
         (
             "file_lnk",
-            "open compress move_new choose_app fav_file_add shelf copy_path reveal props more cut \
+            "open compress compress_as move_new choose_app fav_file_add shelf copy_path reveal props more cut \
          copy rename delete file_location copy_rel link keep free",
         ),
         (
@@ -400,7 +400,8 @@ mod access_tests {
          fav_file_add=sidebar.add_favorite fav_file_remove=sidebar.remove_favorite \
          terminal=menu.open_terminal extract_to=menu.extract_to extract_each=menu.extract_each \
          extract_here=menu.extract_here set_bg=menu.set_background \
-         import=menu.import_settings compress=menu.compress move_new=menu.move_to_new_folder \
+         import=menu.import_settings compress=menu.compress compress_as=menu.compress_as \
+         move_new=menu.move_to_new_folder \
          new_window=menu.open_new_window link=menu.go_to_link_target \
          file_location=menu.open_file_location choose_app=menu.open_with_menu \
          choose_other=menu.choose_another_app \
@@ -527,11 +528,23 @@ mod access_tests {
 
     /// Letters taken from File Explorer that its own words have and ours don't: "Pin to Quick
     /// access" is Q there, and so is our "Add to favorites" (#702), shown as `(Q)` after the text.
-    const AFTER_THE_TEXT: [(&str, &str); 4] = [
+    /// "Compress to…" too: every letter of its words is another row's in these languages, so it
+    /// is `(Y)` after the text (another free letter where Y is taken; Z is what tests press for
+    /// a key no row has).
+    const AFTER_THE_TEXT: [(&str, &str); 13] = [
         ("en", "fav_add"),
         ("en", "fav_remove"),
         ("en", "fav_file_add"),
         ("en", "fav_file_remove"),
+        ("en", "compress_as"),
+        ("de", "compress_as"),
+        ("es", "compress_as"),
+        ("pt-BR", "compress_as"),
+        ("fr", "compress_as"),
+        ("pl", "compress_as"),
+        ("ru", "compress_as"),
+        ("uk", "compress_as"),
+        ("it", "compress_as"),
     ];
 
     /// A letter that is not in its label would fall back to `(K)` after the text, which is right

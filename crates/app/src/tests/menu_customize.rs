@@ -357,9 +357,10 @@ fn the_first_change_leaves_the_other_rows_alone(cx: &mut TestAppContext) {
     rows.insert(pin, copy_path);
     assert_eq!(labels(cx), rows);
 
-    // The line under "Open as folder" one place down: the first one where it is between two rows,
-    // past the entries that have a group to themselves. And back up.
-    let line = at(&rows, "menu.open_as_folder") + 1;
+    // The line under "Open as folder" and an archive's "Open in split pane" one place down: the
+    // first one where it is between two rows, past the entries that have a group to themselves.
+    // And back up.
+    let line = at(&rows, "menu.open_in_split") + 1;
     assert_eq!(rows[line], "—");
     let selector = format!("menu-editor line-row {line}");
     on_row(cx, &selector);

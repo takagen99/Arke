@@ -1883,6 +1883,22 @@ menu.compress:
   it: Comprimi in “%{name}”
   pl: Skompresuj do „%{name}”
   uk: Стиснути до «%{name}»
+menu.compress_as:
+  en: "Compress to…"
+  zh-TW: "壓縮成…"
+  zh-CN: "压缩为…"
+  de: "Komprimieren in…"
+  es: "Comprimir en…"
+  pt-BR: "Compactar em…"
+  ja: "圧縮…"
+  ru: "Сжать в…"
+  fr: "Compresser en…"
+  ko: "압축…"
+  th: "บีบอัดเป็น…"
+  vi: "Nén thành file…"
+  it: "Comprimi in…"
+  pl: "Skompresuj do…"
+  uk: "Стиснути до…"
 # ─── Drag and drop
 dnd.items_one:
   en: "1 item"
@@ -2600,6 +2616,22 @@ access.compress:
   it: M
   pl: K
   uk: О
+access.compress_as:
+  en: "Y"
+  zh-TW: "Y"
+  zh-CN: "Y"
+  de: "J"
+  es: "Y"
+  pt-BR: "Y"
+  ja: "Y"
+  ru: "Я"
+  fr: "W"
+  ko: "Y"
+  th: "Y"
+  vi: "F"
+  it: "X"
+  pl: "X"
+  uk: "Ж"
 access.move_new:
   en: "F"
   zh-TW: "F"

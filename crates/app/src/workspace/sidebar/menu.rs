@@ -20,7 +20,8 @@ use crate::a11y::A11yExt as _;
 use crate::assets::Icon;
 use crate::explorer::{
     Cues, MenuCommand, MenuConfirm, MenuDismiss, MenuDown, MenuEnd, MenuHome, MenuLeft, MenuRight,
-    MenuUp, access_key_text, access_text, assign_access, fixed_by_path, glyph_for, submenu_chevron,
+    MenuUp, access_key_text, access_text, assign_access, edge_key, fixed_by_path, glyph_for,
+    submenu_chevron, words_access,
 };
 use crate::settings::{FAVORITES_MAX, Settings, SettingsStore};
 use crate::shell::{Access, Place, PlaceKind};
@@ -1342,7 +1343,11 @@ impl Workspace {
                         div()
                             .when(history.is_some(), gpui::Styled::flex_none)
                             .when(history.is_none(), |d| d.flex_1().min_w_0().truncate())
-                            .child(access_text(label.clone(), access, menu.cues)),
+                            .child(access_text(
+                                label.clone(),
+                                words_access(access, shortcut.is_some()),
+                                menu.cues,
+                            )),
                     )
                     .when_some(detail, |d, detail| {
                         d.child(
@@ -1355,6 +1360,7 @@ impl Workspace {
                                 .child(detail),
                         )
                     })
+                    .children(edge_key(access, shortcut.is_some(), menu.cues))
                     .when_some(shortcut, |d, s| {
                         d.child(
                             div()

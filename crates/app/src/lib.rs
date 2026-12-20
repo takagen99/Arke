@@ -85,6 +85,7 @@ mod cli;
 )]
 mod cloud_places;
 mod commands;
+mod compress_dialog;
 mod crashlog;
 #[cfg(feature = "demo-devices")]
 mod demo_phone;

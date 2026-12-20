@@ -6,7 +6,8 @@
 # 0.9 MB), the menu editor, writing to phones, FTP, and four languages (75 KB). 0.14.1 adds about
 # 1.2 MB in the thin-LTO build: the index kept up to date in place (a delta beside it, a file per
 # drive, merges written as they go, folder renames by id), the phone helper process, and
-# finishing copies the copy engine stops on for long paths.
+# finishing copies the copy engine stops on for long paths. "Compress to…" adds about 337 KB:
+# writing 7z (sevenz-rust2's LZMA2 encoder and AES-256), measured 60,760,576 -> 61,105,664 bytes.
 # Raising it is a deliberate change: do it in the pull request that adds the weight, with a reason
 # in the commit message.
-60900000
+61300000

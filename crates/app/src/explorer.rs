@@ -119,7 +119,7 @@ pub(crate) use menu::{
     MenuConfirm, MenuDismiss, MenuDown, MenuEnd, MenuHome, MenuLeft, MenuRight, MenuUp,
 };
 // The access keys of those menus, drawn and told as the file list's menu does.
-pub(crate) use menu::{Cues, access_key_text, access_text, assign_access};
+pub(crate) use menu::{Cues, access_key_text, access_text, assign_access, edge_key, words_access};
 // The menus of folders and files outside the file list, and the submenus of the window's own
 // menus, which are the file list's menu's.
 pub(crate) use menu::{MenuCommand, PlaceMenu, SideMenu, SideRow, glyph_for, submenu_chevron};
@@ -762,6 +762,8 @@ pub(crate) enum ExplorerEvent {
     NetLogin(PathBuf),
     /// Extracting an archive needs its password (Workspace asks, then calls `extract_archive`).
     ArchivePassword(crate::archive_password::PasswordAsk),
+    /// "Compress to…": the workspace asks how, then calls `start_compress_with`.
+    CompressAsk(crate::compress_dialog::CompressAsk),
     /// Moved to another folder (recorded in Recent).
     /// Arrived at a folder; `stepped` when the history recorded a step back to where it was.
     /// `kind` is how it got there (a history menu jump moves the timeline only once it lands).

@@ -124,6 +124,46 @@ fn a_protected_zip_asks_for_its_password(cx: &mut TestAppContext) {
     assert!(jobs[0].1, "{jobs:?}");
 }
 
+/// "Show password" shows what is typed, and hides it again.
+#[gpui::test]
+fn show_password_shows_what_is_typed(cx: &mut TestAppContext) {
+    let (sandbox, _guard) = sandbox_with_secret("show");
+    let (ws, view, cx) = open(cx, &sandbox);
+    right_click(&view, cx, Some(0));
+    run_command(&view, cx, MenuCommand::ExtractToFolder);
+    wait_dialog(&ws, &view, cx, true);
+    let asked = dialog(&ws, cx).unwrap();
+    let input = asked.update(cx, |d, _| d.input_for_test());
+    assert!(input.update(cx, |i, _| i.is_masked()));
+    assert!(
+        Screen::read(cx)
+            .find(&t!("archive_password.show"))
+            .is_some()
+    );
+    cx.simulate_input("sec");
+    let show = t!("archive_password.show").into_owned();
+    screen::click(cx, &show);
+    assert!(!input.update(cx, |i, _| i.is_masked()));
+    assert_eq!(Screen::read(cx).named(&show).toggled(), Some("True"));
+    assert_eq!(input.update(cx, |i, _| i.text().to_owned()), "sec");
+    screen::click(cx, &show);
+    assert!(input.update(cx, |i, _| i.is_masked()));
+    // What was typed stays; the right password still extracts.
+    window_focus(&input, cx);
+    cx.simulate_input("ret");
+    cx.simulate_keystrokes("enter");
+    wait_until(cx, &view, "extracted", |v| {
+        v.archives.jobs.is_empty() && v.selection.contains("secret")
+    });
+    assert!(sandbox.join("secret").join("a.txt").is_file());
+}
+
+/// Gives `input` the keyboard.
+fn window_focus(input: &Entity<crate::text_input::TextInput>, cx: &mut VisualTestContext) {
+    cx.update(|window, cx| window.focus(&gpui::Focusable::focus_handle(input.read(cx), cx), cx));
+    cx.run_until_parked();
+}
+
 #[gpui::test]
 fn cancelling_the_password_extracts_nothing(cx: &mut TestAppContext) {
     let (sandbox, _guard) = sandbox_with_secret("cancel");

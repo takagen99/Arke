@@ -14,6 +14,7 @@ use gpui::Context;
 use parking_lot::Mutex;
 use rust_i18n::t;
 
+use crate::compress_dialog::{CompressAsk, CompressChoice};
 use crate::explorer::extract_undo::{self, ExtractUndo};
 use crate::explorer::packed::folder_on_disk;
 use crate::explorer::{AppEvent, Explorer, ExplorerEvent, spawn_thread};
@@ -264,15 +265,61 @@ impl Explorer {
     /// items (made unique). Runs in the background with cancellable progress in the banner, after
     /// this tab's extraction or compression running now, if any (#407). Items in an archive are
     /// unpacked first, and their zip goes into the folder the archive is in.
+    /// "Compress to “name.zip”": a zip of the selection beside it, at once.
     pub(super) fn start_compress(&mut self, targets: &[(PathBuf, bool)], cx: &mut Context<Self>) {
+        let Some(model) = self.model.as_ref() else {
+            return;
+        };
+        let choice = CompressChoice {
+            stem: zip_stem_for_targets(Some(&model.path), targets),
+            format: archive::ArchiveFormat::Zip,
+            level: archive::CompressLevel::Normal,
+            password: None,
+            zip_encryption: archive::ZipEncryption::default(),
+            hide_names: false,
+        };
+        self.start_compress_with(targets, choice, cx);
+    }
+
+    /// "Compress to…": the workspace asks how, with the name "Compress to" would give it.
+    pub(super) fn ask_compress(&mut self, targets: &[(PathBuf, bool)], cx: &mut Context<Self>) {
+        let Some(model) = self.model.as_ref() else {
+            return;
+        };
+        if targets.is_empty() {
+            return;
+        }
+        cx.emit(ExplorerEvent::CompressAsk(CompressAsk {
+            targets: targets.to_vec(),
+            stem: zip_stem_for_targets(Some(&model.path), targets),
+            folder: folder_on_disk(&model.path),
+        }));
+    }
+
+    /// Compresses the selection beside it as `choice` says: a zip or a 7z, with its password if
+    /// it has one. A name that is taken gets a number.
+    pub(crate) fn start_compress_with(
+        &mut self,
+        targets: &[(PathBuf, bool)],
+        choice: CompressChoice,
+        cx: &mut Context<Self>,
+    ) {
         let (Some((first, _)), Some(model)) = (targets.first(), self.model.as_ref()) else {
             return;
         };
-        let stem = zip_stem_for_targets(Some(&model.path), targets);
+        let CompressChoice {
+            stem,
+            format,
+            level,
+            password,
+            zip_encryption,
+            hide_names,
+        } = choice;
+        let extension = format.extension();
         let parent = folder_on_disk(&model.path);
         let listed = parent == model.path;
         let taken = self.taken_names(&parent);
-        let name = arke_core::path::unique_file_name(&stem, "zip", |n| taken.contains(n));
+        let name = arke_core::path::unique_file_name(&stem, extension, |n| taken.contains(n));
         let dest = parent.join(&name);
         let sources: Vec<PathBuf> = targets.iter().map(|(p, _)| p.clone()).collect();
         let first_name = first.file_name().map_or_else(
@@ -300,7 +347,7 @@ impl Explorer {
                 } else {
                     // The names in a folder that isn't on screen are only known now.
                     let there = crate::remote_shell::local_names(&parent);
-                    let name = arke_core::path::unique_file_name(&stem, "zip", |n| {
+                    let name = arke_core::path::unique_file_name(&stem, extension, |n| {
                         taken.contains(n) || there.contains(n)
                     });
                     let dest = parent.join(&name);
@@ -315,6 +362,13 @@ impl Explorer {
                             cancel: &ops.cancel,
                             progress,
                             local_time: &local_time,
+                            packing: archive::Packing {
+                                format,
+                                level,
+                                password: password.as_deref(),
+                                zip_encryption,
+                                hide_names,
+                            },
                         },
                     ),
                     Err(error) if error.is_cancelled() => Ok(archive::CompressSummary {

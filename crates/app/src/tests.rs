@@ -39,6 +39,7 @@ mod check_over_thumbnail;
 mod click_parity;
 mod column_view;
 mod compress;
+mod compress_dialog;
 mod confirm_keys;
 mod conflicts;
 mod dialog_keys;

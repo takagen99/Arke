@@ -127,11 +127,17 @@ impl Explorer {
                     });
                 }
             }
-            C::OpenInSplit => {
-                if let Some((path, true)) = targets.first().cloned() {
-                    cx.emit(ExplorerEvent::OpenInSplit { path });
+            C::OpenInSplit => match targets.first().cloned() {
+                Some((path, true)) => cx.emit(ExplorerEvent::OpenInSplit { path }),
+                // An archive, as a folder, whatever its default program is: the menu says what
+                // happens. Its password is asked there if it has one.
+                Some((path, false)) => {
+                    if let Some(path) = crate::explorer::enter::as_folder(&path) {
+                        cx.emit(ExplorerEvent::OpenInSplit { path });
+                    }
                 }
-            }
+                None => {}
+            },
             C::ExtractAll => self.extract_all(cx),
             C::ExtractToFolder | C::ExtractHere => {
                 // Several selected: each in turn, in the order of the selection (#407).
@@ -221,6 +227,7 @@ impl Explorer {
             }
             C::OpenTerminal => self.open_terminal(&targets),
             C::Compress => self.start_compress(&targets, cx),
+            C::CompressAs => self.ask_compress(&targets, cx),
             C::MoveToNewFolder => self.move_into_new_folder(cx),
             C::CopyToPeer | C::MoveToPeer => self.transfer_to_peer(command == C::MoveToPeer, cx),
             C::OpenInNewWindow => {

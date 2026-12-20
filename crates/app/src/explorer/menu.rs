@@ -68,7 +68,8 @@ pub(super) use keys::SUBMENU_DELAY;
 pub(crate) use parts::ShellMenuEvent;
 use render::footer_start;
 pub(crate) use render::{
-    access_key_text, access_text, action_label, action_room, submenu_chevron, widest,
+    access_key_text, access_text, action_label, action_room, edge_key, submenu_chevron, widest,
+    words_access,
 };
 pub(crate) use sample::sample as menu_sample;
 pub(crate) use sample::{
@@ -200,6 +201,8 @@ pub(crate) enum MenuCommand {
     OpenTerminal,
     /// Compress the selection into one zip.
     Compress,
+    /// "Compress to…": asks for the name, zip or 7z, the level and a password first.
+    CompressAs,
     /// Move the selection into a new folder.
     MoveToNewFolder,
     /// Split view: copy the selection to the other pane's folder (Alt+C).
@@ -357,7 +360,7 @@ pub(crate) const fn glyph_for(command: MenuCommand) -> Option<Icon> {
         C::Undo => Icon::Undo,
         C::Redo => Icon::Redo,
         C::OpenTerminal => Icon::Terminal,
-        C::Compress | C::ExtractAll => Icon::Zip,
+        C::Compress | C::CompressAs | C::ExtractAll => Icon::Zip,
         C::Refresh => Icon::Refresh,
         C::ViewDetails => Icon::ViewList,
         C::ViewList => Icon::ViewFlow,

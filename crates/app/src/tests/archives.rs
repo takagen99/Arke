@@ -620,6 +620,32 @@ fn archives_open_in_tabs_and_the_other_pane(cx: &mut TestAppContext) {
     wait_until(cx, pane, "in the other pane", loaded(ROOTS[0]));
 }
 
+/// "Open in split pane" is in an archive's menu too, and opens it as a folder in the other pane,
+/// to drag out of, whatever program opens its type.
+#[gpui::test]
+#[cfg_attr(not(windows), ignore = "written with Windows paths")]
+fn an_archive_opens_in_the_other_pane_from_its_menu(cx: &mut TestAppContext) {
+    let world = World::new();
+    let (ws, view, cx) = world.window(cx, r"C:\t");
+    let label = t!("menu.open_in_split").into_owned();
+    // docs, pack.7z, pack.zip
+    right_click(&view, cx, Some(2));
+    let labels = menu_labels(&view, cx).unwrap();
+    assert!(labels.contains(&label), "{labels:?}");
+    run_command(&view, cx, MenuCommand::OpenInSplit);
+    let deadline = Instant::now() + Duration::from_secs(20);
+    while ws.update(cx, |ws, _| ws.pane_views().len()) < 2 {
+        assert!(Instant::now() < deadline, "no second pane");
+        cx.run_until_parked();
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    let panes = ws.update(cx, |ws, _| ws.pane_views());
+    let pane = panes.iter().find(|pane| **pane != view).unwrap();
+    wait_until(cx, pane, "in the other pane", loaded(ROOTS[0]));
+    assert!(view.update(cx, |v, _| loaded(r"C:\t")(v)));
+    assert!(world.shell.opened.lock().is_empty());
+}
+
 /// "Open as a folder" goes in whatever the program for the type is; with several, each gets a tab.
 #[gpui::test]
 #[cfg_attr(not(windows), ignore = "written with Windows paths")]

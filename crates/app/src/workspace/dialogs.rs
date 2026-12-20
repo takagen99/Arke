@@ -12,6 +12,7 @@ use super::events::reopen_path_after_sign_in;
 use crate::archive_password::{
     ArchivePasswordDialog, ArchivePasswordEvent, PasswordAsk, PasswordQuestion,
 };
+use crate::compress_dialog::{CompressAsk, CompressDialog, CompressDialogEvent};
 use crate::explorer::Explorer;
 use crate::motion::Leaving;
 use crate::net_dialog::{NetDialog, NetDialogEvent, NetDialogKind};
@@ -33,6 +34,10 @@ pub(super) struct Dialogs {
     net_closing: Option<Leaving<Entity<NetDialog>>>,
     /// A cancelled archive password dialog fading out.
     password_closing: Option<Leaving<Entity<ArchivePasswordDialog>>>,
+    /// "Compress to…": how to compress what a pane has selected.
+    compress: Option<CompressSlot>,
+    /// A closed compress dialog fading out.
+    compress_closing: Option<Leaving<Entity<CompressDialog>>>,
 }
 
 impl Dialogs {
@@ -55,6 +60,26 @@ impl Dialogs {
             |slot| Some(slot.dialog.clone()),
         )
     }
+
+    /// The compress dialog to draw: the open one, or a closed one fading out.
+    pub(super) fn compress(&self) -> Option<Entity<CompressDialog>> {
+        self.compress.as_ref().map_or_else(
+            || {
+                self.compress_closing
+                    .as_ref()
+                    .map(|ghost| ghost.value.clone())
+            },
+            |slot| Some(slot.dialog.clone()),
+        )
+    }
+}
+
+/// Open compress dialog, the pane it compresses from and what.
+struct CompressSlot {
+    dialog: Entity<CompressDialog>,
+    view: Entity<Explorer>,
+    ask: CompressAsk,
+    _events: Subscription,
 }
 
 /// Open archive password dialog, and what wants the password.
@@ -125,6 +150,82 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         self.want_password(Wanted::Extract(view.clone(), ask.clone()), window, cx);
+    }
+
+    /// "Compress to…": asks how to compress what `view` has selected; that pane then does.
+    pub(super) fn ask_compress(
+        &mut self,
+        view: &Entity<Explorer>,
+        ask: &CompressAsk,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.dialogs.compress.is_some() {
+            return;
+        }
+        let (stem, folder) = (ask.stem.clone(), ask.folder.display().to_string());
+        let dialog = cx.new(|cx| CompressDialog::new(stem, folder, window, cx));
+        let events = cx.subscribe_in(&dialog, window, Self::on_compress_dialog);
+        self.dialogs.compress = Some(CompressSlot {
+            dialog,
+            view: view.clone(),
+            ask: ask.clone(),
+            _events: events,
+        });
+        cx.notify();
+    }
+
+    fn on_compress_dialog(
+        &mut self,
+        _: &Entity<CompressDialog>,
+        event: &CompressDialogEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(slot) = self.dialogs.compress.take() else {
+            return;
+        };
+        self.focus_active(window, cx);
+        Leaving::start(
+            self,
+            slot.dialog,
+            |this| &mut this.dialogs.compress_closing,
+            cx,
+        );
+        if let CompressDialogEvent::Submit(choice) = event {
+            let choice = choice.clone();
+            slot.view.update(cx, |v, cx| {
+                v.start_compress_with(&slot.ask.targets, choice, cx);
+            });
+        }
+        cx.notify();
+    }
+
+    /// "Compress to…" for `file` as the active pane would ask it.
+    #[cfg(test)]
+    pub(crate) fn ask_compress_for_test(
+        &mut self,
+        file: PathBuf,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let view = self.active_view().clone();
+        let ask = CompressAsk {
+            stem: file
+                .file_stem()
+                .map_or_else(String::new, |s| s.to_string_lossy().into_owned()),
+            folder: file.parent().map_or_default(PathBuf::from),
+            targets: vec![(file, false)],
+        };
+        self.ask_compress(&view, &ask, window, cx);
+    }
+
+    #[cfg(test)]
+    pub(crate) fn compress_dialog_for_test(&self) -> Option<Entity<CompressDialog>> {
+        self.dialogs
+            .compress
+            .as_ref()
+            .map(|slot| slot.dialog.clone())
     }
 
     /// Asks for the password something in the background waits for. The dialog goes by itself when

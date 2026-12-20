@@ -408,14 +408,19 @@ fn extract_rows() -> [MenuEntry; 2] {
     ]
 }
 
-/// "Compress" and "Move to new folder", and the rows of a split view.
-fn moving_rows() -> [MenuEntry; 5] {
+/// "Compress", "Compress to…" and "Move to new folder", and the rows of a split view.
+fn moving_rows() -> [MenuEntry; 6] {
     use MenuCommand as C;
     [
         item(
             lab_with("compress", t!("menu.compress", name = ZIP), ZIP),
             None,
             C::Compress,
+        ),
+        item(
+            lab("compress_as", t!("menu.compress_as")),
+            None,
+            C::CompressAs,
         ),
         item(
             lab("move_new", t!("menu.move_to_new_folder")),
@@ -464,6 +469,8 @@ fn file(search: bool) -> Vec<MenuEntry> {
     let mut rows = vec![
         item(lab("open", t!("menu.open")), Some("Enter"), C::Open),
         item(t!("menu.open_as_folder"), None, C::OpenAsFolder),
+        // An archive's, which opens there as a folder.
+        item(t!("menu.open_in_split"), None, C::OpenInSplit),
         MenuEntry::Separator,
     ];
     rows.extend(extract_rows());
