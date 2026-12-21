@@ -15,6 +15,7 @@ use arke_platform::linux::file_actions::{self, Catalog, Launch, Probe};
 use arke_platform::linux::file_manager;
 use arke_platform::linux::mime::{self, MimeDb};
 use arke_platform::linux::mounts::{self, Mount};
+use arke_platform::linux::smb;
 use arke_platform::linux::terminal::Terminal;
 use arke_platform::linux::time::{LocalTime, local_time};
 use arke_platform::linux::user_dirs::{UserDir, user_dir};
@@ -22,7 +23,7 @@ use parking_lot::Mutex;
 use rust_i18n::t;
 
 use crate::shell::{
-    Access, ClipboardFiles, FileOp, KnownFolder, OpOutcome, OpProgress, Place, PlaceKind,
+    Access, ClipboardFiles, FileOp, KnownFolder, NetConnect, OpOutcome, OpProgress, Place, PlaceKind,
     SettledOp, Shell, ShellError, ShellMenu, ShellMenuEntry, TypeApp, Undo, WallClock, WindowRef,
     open_groups, short_time_text,
 };
@@ -160,6 +161,68 @@ fn drive_places(all: &[Mount], home: &Path) -> Vec<Place> {
             }
         })
         .collect()
+}
+
+/// The shared folders gvfs has mounted, as network drives (Arke's, or the desktop's file
+/// manager's): `share (server)`, with Disconnect in their menu.
+fn share_places() -> Vec<Place> {
+    smb::mounted_shares(&smb::gvfs_root())
+        .into_iter()
+        .map(|(share, path)| Place {
+            label: share.label(),
+            path,
+            kind: PlaceKind::Drive {
+                remote: true,
+                space: None,
+            },
+        })
+        .collect()
+}
+
+/// Signs in to the shared folder `request` names through gvfs, as its user (`DOMAIN\user` or a
+/// bare name) or as a guest, and saves the password in the keyring when asked to. There are no
+/// drive letters: the share is its own folder. `Ok(Some(_))`: connected, but the keyring didn't
+/// save the password.
+fn connect_share(request: &NetConnect) -> Result<Option<u32>, ShellError> {
+    let fail = |text: String| ShellError::Io(std::io::Error::other(text));
+    let share = smb::Share::parse(&request.share.to_string_lossy())
+        .ok_or_else(|| fail(t!("net.need_folder").into_owned()))?;
+    let account = request
+        .credentials
+        .as_ref()
+        .map(|(user, password)| (smb::split_account(user), password.as_str()));
+    let login = account
+        .as_ref()
+        .map(|((domain, user), password)| (domain.as_str(), user.as_str(), *password));
+    match smb::connect(&share, login) {
+        Ok(()) => {}
+        Err(e) if smb::already_mounted(&e) => {}
+        Err(smb::ConnectError::NoGio) => return Err(fail(t!("net.smb_no_gio").into_owned())),
+        Err(smb::ConnectError::TimedOut) => {
+            return Err(fail(t!("net.smb_timeout", server = share.server).into_owned()));
+        }
+        Err(smb::ConnectError::SignInRefused) => {
+            return Err(fail(if login.is_some() {
+                t!("net.smb_refused").into_owned()
+            } else {
+                t!("net.smb_needs_user").into_owned()
+            }));
+        }
+        Err(smb::ConnectError::Failed(why)) => return Err(fail(why)),
+    }
+    let Some((domain, user, password)) = login.filter(|_| request.remember) else {
+        return Ok(None);
+    };
+    if password.is_empty() {
+        return Ok(None);
+    }
+    match arke_platform::linux::secrets::save_smb_password(&share.server, domain, user, password) {
+        Ok(()) => Ok(None),
+        Err(err) => {
+            log::info!("keyring: the password for {} wasn't saved: {err}", share.server);
+            Ok(Some(0))
+        }
+    }
 }
 
 /// The type of file `path` is, and the app it opens with.
@@ -476,6 +539,7 @@ impl Shell for SystemShell {
         let home = arke_platform::paths::home();
         let mut places = folder_places(&home);
         places.extend(drive_places(&mounts::mounts(), &home));
+        places.extend(share_places());
         places
     }
 
@@ -494,6 +558,45 @@ impl Shell for SystemShell {
         let all = mounts::mounts();
         let real = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
         mounts::mount_of(&all, &real).is_some_and(|m| !m.is_network())
+    }
+
+    fn net_connect(&self, request: &NetConnect) -> Result<Option<u32>, ShellError> {
+        connect_share(request)
+    }
+
+    fn shares_are_folders(&self) -> bool {
+        true
+    }
+
+    fn typed_share(&self, typed: &str) -> Option<Result<PathBuf, PathBuf>> {
+        let share = smb::Share::parse(typed)?;
+        let rest = smb::rest_of(typed);
+        if let Some(mut folder) = smb::mounted_folder(&smb::gvfs_root(), &share) {
+            folder.extend(&rest);
+            return Some(Ok(folder));
+        }
+        let mut unc = format!(r"\\{}\{}", share.server, share.share);
+        for part in &rest {
+            unc.push('\\');
+            unc.push_str(part);
+        }
+        Some(Err(PathBuf::from(unc)))
+    }
+
+    fn share_folder(&self, share: &Path) -> Option<PathBuf> {
+        smb::mounted_folder(&smb::gvfs_root(), &smb::Share::parse(&share.to_string_lossy())?)
+    }
+
+    fn net_disconnect(&self, drive: &Path) -> Result<(), ShellError> {
+        if !smb::is_share_folder(&smb::gvfs_root(), drive) {
+            return Err(ShellError::Unsupported);
+        }
+        smb::disconnect(drive).map_err(|why| ShellError::Io(std::io::Error::other(why)))
+    }
+
+    /// gvfs lists every share it has mounted, so the sidebar has it already ([`share_places`]).
+    fn add_network_location(&self, _share: &Path) -> Result<(), ShellError> {
+        Ok(())
     }
 
     fn open(&self, path: &Path, _sort: Option<arke_core::SortSpec>) -> Result<(), ShellError> {

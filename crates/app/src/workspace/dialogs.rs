@@ -380,7 +380,10 @@ impl Workspace {
                 );
             }
             NetDialogEvent::UseSystemDialog => self.system_drive_dialog(true, window, cx),
-            NetDialogEvent::Connected { not_remembered } => {
+            NetDialogEvent::Connected {
+                not_remembered,
+                folder,
+            } => {
                 // Reload the sidebar drives and reopen the path in the tab that asked to log in.
                 self.reload_all_places(cx);
                 let view = slot
@@ -388,14 +391,35 @@ impl Workspace {
                     .as_ref()
                     .map_or_else(|| self.active_view().clone(), |(view, _)| view.clone());
                 if let Some((view, path)) = slot.after {
+                    // Linux: the share connected is a folder of gvfs's; what was asked for is in it.
+                    let path = match folder {
+                        Some(folder) if self.services.shell.shares_are_folders() => {
+                            let text = path.to_string_lossy();
+                            let mut target = folder.clone();
+                            target.extend(
+                                text.split(['\\', '/']).filter(|p| !p.is_empty()).skip(2),
+                            );
+                            target
+                        }
+                        _ => path,
+                    };
                     view.update(cx, |v, cx| {
                         v.navigate(path, arke_core::NavKind::New, cx);
+                    });
+                } else if let Some(folder) = folder.clone() {
+                    // Linux: the share is a folder of gvfs's, with no drive letter to find it by.
+                    view.update(cx, |v, cx| {
+                        v.navigate(folder, arke_core::NavKind::New, cx);
                     });
                 }
                 // Connected all the same; the error line says what didn't work (after the
                 // navigation, which clears it).
                 if let Some(code) = *not_remembered {
-                    let text = rust_i18n::t!("net.not_remembered", code = code).into_owned();
+                    let text = if view.read(cx).services.shell.shares_are_folders() {
+                        rust_i18n::t!("net.not_remembered_linux").into_owned()
+                    } else {
+                        rust_i18n::t!("net.not_remembered", code = code).into_owned()
+                    };
                     view.update(cx, |v, cx| {
                         v.error = Some(text);
                         cx.notify();

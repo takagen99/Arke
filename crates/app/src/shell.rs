@@ -1993,6 +1993,25 @@ pub(crate) trait Shell: Send + Sync + 'static {
         let _ = request;
         Err(ShellError::Unsupported)
     }
+    /// Shares are folders of their own here, without drive letters or Windows' own dialog (Linux:
+    /// gvfs mounts them); the add dialog asks only for the share and the sign-in.
+    fn shares_are_folders(&self) -> bool {
+        false
+    }
+    /// What a typed `\\server\share\…` names where [`Self::shares_are_folders`]: `Ok` with the
+    /// folder it is when the share is connected, `Err` with the share (`\\server\share\…`, to
+    /// connect first) when it isn't. `None` when `typed` is no share. Reads the disk's list of
+    /// mounts only.
+    fn typed_share(&self, typed: &str) -> Option<Result<PathBuf, PathBuf>> {
+        let _ = typed;
+        None
+    }
+    /// The folder a share connected by [`Self::net_connect`] is browsed at, where that isn't the
+    /// share's own path (Linux: gvfs's folder for it); the add dialog opens it. Background thread.
+    fn share_folder(&self, share: &Path) -> Option<PathBuf> {
+        let _ = share;
+        None
+    }
     /// Disconnects a network drive (`Z:\`). Background thread.
     fn net_disconnect(&self, drive: &Path) -> Result<(), ShellError> {
         let _ = drive;

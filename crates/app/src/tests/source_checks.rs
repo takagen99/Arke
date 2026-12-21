@@ -2461,6 +2461,11 @@ const HANDED_ON_UNASKED: &[(&str, &str)] = &[
     ),
     ("net_disconnect", "a mapped drive the system listed"),
     (
+        "share_folder",
+        "a share the user typed into the network dialog: a \\\\server\\share path, never a \
+         remote one",
+    ),
+    (
         "add_network_location",
         "a share the user typed into the network dialog: a \\\\server\\share path, never a remote \
          one",

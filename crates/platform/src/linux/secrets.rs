@@ -239,15 +239,43 @@ fn load(host: &str, user: &str) -> zbus::Result<Option<String>> {
 /// Saves `secret` as the password for `user` on `host` in the default keyring, over the one saved
 /// before.
 fn save(host: &str, user: &str, secret: &str) -> zbus::Result<()> {
+    save_item(label(host), attributes(host, user), secret)
+}
+
+/// The attributes gvfs gives a shared folder's password (`gvfskeyring.c`, libsecret's
+/// `org.gnome.keyring.NetworkPassword` schema): what it looks up before asking for one.
+fn smb_attributes<'a>(server: &'a str, domain: &'a str, user: &'a str) -> HashMap<&'static str, &'a str> {
+    HashMap::from([
+        ("xdg:schema", "org.gnome.keyring.NetworkPassword"),
+        ("protocol", "smb"),
+        ("server", server),
+        ("domain", domain),
+        ("user", user),
+    ])
+}
+
+/// Saves the password of `domain\user` for the shared folders on `server` where gvfs looks for
+/// it, so it (and so Arke, the desktop's file manager, ...) signs in without asking next time.
+///
+/// # Errors
+/// No keyring, a keyring that stayed locked, or a D-Bus failure.
+pub fn save_smb_password(server: &str, domain: &str, user: &str, secret: &str) -> zbus::Result<()> {
+    save_item(
+        format!("{user}@{server}"),
+        smb_attributes(server, domain, user),
+        secret,
+    )
+}
+
+/// Saves `secret` under `label` and `attributes` in the default keyring, over an item with the
+/// same attributes.
+fn save_item(label: String, attributes: HashMap<&'static str, &str>, secret: &str) -> zbus::Result<()> {
     let session = Session::open()?;
     let properties: HashMap<&str, Value<'_>> = HashMap::from([
-        (
-            "org.freedesktop.Secret.Item.Label",
-            Value::from(label(host)),
-        ),
+        ("org.freedesktop.Secret.Item.Label", Value::from(label)),
         (
             "org.freedesktop.Secret.Item.Attributes",
-            Value::from(attributes(host, user)),
+            Value::from(attributes),
         ),
     ]);
     let mut value = secret.as_bytes().to_vec();
@@ -304,6 +332,20 @@ mod tests {
         assert_eq!(attributes.get("user"), Some(&"me"));
         assert_eq!(attributes.len(), 3);
         assert_eq!(label("nas.local"), "Arke: nas.local");
+    }
+
+    #[test]
+    fn shared_folder_passwords_are_where_gvfs_looks() {
+        let attributes = smb_attributes("130.12.16.153", "WORKGROUP", "me");
+        assert_eq!(
+            attributes.get("xdg:schema"),
+            Some(&"org.gnome.keyring.NetworkPassword")
+        );
+        assert_eq!(attributes.get("protocol"), Some(&"smb"));
+        assert_eq!(attributes.get("server"), Some(&"130.12.16.153"));
+        assert_eq!(attributes.get("domain"), Some(&"WORKGROUP"));
+        assert_eq!(attributes.get("user"), Some(&"me"));
+        assert_eq!(attributes.len(), 5);
     }
 
     /// Against a real keyring: run alone on a session bus of its own with an unlocked keyring

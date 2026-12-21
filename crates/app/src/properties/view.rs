@@ -394,11 +394,19 @@ impl Properties {
 }
 
 impl Render for Properties {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // Linux: inside the clear margin its shadow is drawn in.
+        let root = self.render_root(window, cx).into_any_element();
+        crate::chrome::client_frame(root, window)
+    }
+}
+
+impl Properties {
     #[expect(
         clippy::too_many_lines,
         reason = "one layout: hero, the two columns of cards, footer"
     )]
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render_root(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // The window's own frame: whether it builds names for a screen reader is its own state,
         // not that of the window drawn before it.
         crate::a11y::sync(window);

@@ -63,11 +63,12 @@ pub(crate) fn open(
             focus: true,
             app_id: crate::app_windows::window_app_id(),
             window_min_size: Some(size(px(sc(MIN_WIDTH)), px(sc(MIN_HEIGHT)))),
-            window_background: if theme::mica() {
+            // Linux: transparent, for the shadow drawn around it (`chrome::client_frame`).
+            window_background: crate::chrome::frame_background(if theme::mica() {
                 gpui::WindowBackgroundAppearance::MicaBackdrop
             } else {
                 gpui::WindowBackgroundAppearance::Opaque
-            },
+            }),
             ..Default::default()
         },
         move |window, cx| {

@@ -17,11 +17,19 @@ use crate::a11y::A11yExt as _;
 use crate::theme::{self, UiFont as _};
 
 impl Render for Workspace {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // Linux: inside the clear margin its shadow is drawn in.
+        let root = self.render_root(window, cx).into_any_element();
+        crate::chrome::client_frame(root, window)
+    }
+}
+
+impl Workspace {
     #[expect(
         clippy::too_many_lines,
         reason = "the window's element tree reads top to bottom"
     )]
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render_root(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         crate::redraw::drawing(cx.entity_id());
         crate::frame_probe::frame_started();
         crate::a11y::sync(window);

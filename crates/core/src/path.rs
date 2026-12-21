@@ -216,8 +216,118 @@ pub fn unquote(input: &str) -> &str {
         .map_or(trimmed, str::trim)
 }
 
+/// A shared folder gvfs mounted (Linux), as `gvfsd-fuse` shows it:
+/// `/run/user/<uid>/gvfs/smb-share:server=<server>,share=<share>[,…]`, and the folders under it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GvfsShare {
+    /// The server's name or address.
+    pub server: String,
+    /// The share's name.
+    pub share: String,
+    /// The share's own folder.
+    pub root: PathBuf,
+    /// The folders (and file) under it, in order.
+    pub rest: Vec<String>,
+}
+
+impl GvfsShare {
+    /// `\\server\share\rest`: how Windows, and the file managers that copy it, write the place.
+    pub fn unc(&self) -> String {
+        let mut text = format!(r"\\{}\{}", self.server, self.share);
+        for name in &self.rest {
+            text.push('\\');
+            text.push_str(name);
+        }
+        text
+    }
+}
+
+/// The shared folder gvfs mounted that `path` is in; `None` for any other path.
+pub fn gvfs_share(path: &Path) -> Option<GvfsShare> {
+    if !cfg!(unix) {
+        return None;
+    }
+    let mut root = PathBuf::new();
+    let mut previous: Option<&std::ffi::OsStr> = None;
+    let mut found: Option<(String, String)> = None;
+    let mut rest = Vec::new();
+    for comp in path.components() {
+        if found.is_some() {
+            if let Component::Normal(name) = comp {
+                rest.push(name.to_string_lossy().into_owned());
+            }
+            continue;
+        }
+        root.push(comp.as_os_str());
+        if let Component::Normal(name) = comp
+            && previous.is_some_and(|p| p == "gvfs")
+            && let Some(spec) = name.to_str().and_then(|n| n.strip_prefix("smb-share:"))
+        {
+            let (mut server, mut share) = (None, None);
+            for pair in spec.split(',') {
+                match pair.split_once('=') {
+                    Some(("server", v)) => server = Some(unescape_gvfs(v)),
+                    Some(("share", v)) => share = Some(unescape_gvfs(v)),
+                    _ => {}
+                }
+            }
+            found = Some((server?, share?));
+        }
+        previous = match comp {
+            Component::Normal(name) => Some(name),
+            _ => None,
+        };
+    }
+    let (server, share) = found?;
+    Some(GvfsShare {
+        server,
+        share,
+        root,
+        rest,
+    })
+}
+
+/// Undoes gvfs's `%XX` escapes in a mount's folder name.
+fn unescape_gvfs(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%'
+            && let Some(b) = text.get(i + 1..i + 3).and_then(|h| u8::from_str_radix(h, 16).ok())
+        {
+            out.push(b);
+            i += 3;
+            continue;
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// What the path bar's box starts with for `path`: [`shown_text`], but a shared folder gvfs
+/// mounted as `\\server\share\…`, which is what people type and recognise.
+pub fn typed_text(path: &Path) -> String {
+    gvfs_share(path).map_or_else(|| shown_text(path), |share| share.unc())
+}
+
 /// Breadcrumbs: display name and full path of each segment.
 pub fn breadcrumbs(path: &Path) -> Vec<(String, PathBuf)> {
+    // A share gvfs mounted reads as one on Windows does: the server, the share, its folders. The
+    // server can't be listed here, so it leads to the share too.
+    if let Some(share) = gvfs_share(path) {
+        let mut out = vec![
+            (share.server, share.root.clone()),
+            (share.share, share.root.clone()),
+        ];
+        let mut acc = share.root;
+        for name in share.rest {
+            acc.push(&name);
+            out.push((name, acc.clone()));
+        }
+        return out;
+    }
     match site_of(path) {
         Site::Server(url) => return url.breadcrumbs(),
         Site::Archive(place) => return place.breadcrumbs(),
@@ -1221,7 +1331,30 @@ mod tests {
 mod unix_tests {
     use std::path::{Path, PathBuf};
 
-    use super::{breadcrumbs, resolve_input};
+    use super::{breadcrumbs, gvfs_share, resolve_input, typed_text};
+
+    #[test]
+    #[cfg(unix)]
+    fn shares_gvfs_mounted_read_as_shares() {
+        let root = "/run/user/1000/gvfs/smb-share:server=130.12.16.153,share=usb_transfers";
+        let path = PathBuf::from(format!("{root}/Ai Lin/2026"));
+        let share = gvfs_share(&path).unwrap();
+        assert_eq!(share.server, "130.12.16.153");
+        assert_eq!(share.share, "usb_transfers");
+        assert_eq!(share.root, PathBuf::from(root));
+        assert_eq!(typed_text(&path), r"\\130.12.16.153\usb_transfers\Ai Lin\2026");
+        assert_eq!(typed_text(Path::new(root)), r"\\130.12.16.153\usb_transfers");
+        let crumbs = breadcrumbs(&path);
+        let labels: Vec<&str> = crumbs.iter().map(|(l, _)| l.as_str()).collect();
+        assert_eq!(labels, ["130.12.16.153", "usb_transfers", "Ai Lin", "2026"]);
+        assert_eq!(crumbs[0].1, PathBuf::from(root));
+        assert_eq!(crumbs[3].1, path);
+        let escaped = Path::new("/run/user/1000/gvfs/smb-share:domain=CORP,server=nas,share=my%20files,user=me");
+        assert_eq!(gvfs_share(escaped).unwrap().share, "my files");
+        assert_eq!(gvfs_share(Path::new("/run/user/1000/gvfs/mtp:host=Phone")), None);
+        assert_eq!(gvfs_share(Path::new("/home/me/smb-share:server=a,share=b")), None);
+        assert_eq!(typed_text(Path::new("/home/me")), "/home/me");
+    }
 
     #[test]
     fn crumbs_start_at_the_file_system_root() {

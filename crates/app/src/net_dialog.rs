@@ -68,7 +68,11 @@ pub(crate) enum NetDialogKind {
 pub(crate) enum NetDialogEvent {
     /// Connected. `not_remembered`: "Remember my credentials" was ticked and Windows refused to
     /// save them (its error code).
-    Connected { not_remembered: Option<u32> },
+    Connected {
+        not_remembered: Option<u32>,
+        /// Where the share is browsed, when that isn't its own path (Linux: gvfs's folder).
+        folder: Option<PathBuf>,
+    },
     /// Connected to an SFTP, WebDAV or FTP server; `save` adds it to the sidebar.
     RemoteConnected { place: RemotePlace, save: bool },
     /// Canceled or closed
@@ -349,7 +353,9 @@ impl NetDialog {
             NetDialogKind::Login { share } => Some(share.clone()),
             NetDialogKind::Map { .. } | NetDialogKind::RemoteLogin { .. } => {
                 let text = self.folder.read(cx).committed_text();
-                let text = text.trim().trim_matches('"').trim().replace('/', "\\");
+                let text = text.trim().trim_matches('"').trim();
+                // `smb://server/share`, as Linux writes a share, is the same share.
+                let text = text.strip_prefix("smb:").unwrap_or(text).replace('/', "\\");
                 // Needs both a host and a share name.
                 let mut parts = text
                     .strip_prefix(r"\\")?
@@ -463,7 +469,7 @@ impl NetDialog {
                 if locate {
                     shell.add_network_location(&request.share)?;
                 }
-                Ok(remembered)
+                Ok((remembered, shell.share_folder(&request.share)))
             });
             let _ = tx.send(result);
         });
@@ -481,7 +487,10 @@ impl NetDialog {
                 match result {
                     // Connected either way; when Windows wouldn't keep the credentials the window
                     // that receives this says so after it has closed the dialog.
-                    Ok(not_remembered) => cx.emit(NetDialogEvent::Connected { not_remembered }),
+                    Ok((not_remembered, folder)) => cx.emit(NetDialogEvent::Connected {
+                        not_remembered,
+                        folder,
+                    }),
                     Err(why) => {
                         this.error = Some(
                             if why.is_empty() {
@@ -840,7 +849,11 @@ impl NetDialog {
             ),
             NetDialogKind::Map { .. } => (
                 t!("net.add_title").into_owned(),
-                t!("net.map_intro").into_owned(),
+                if self.shell.shares_are_folders() {
+                    t!("net.map_intro_linux").into_owned()
+                } else {
+                    t!("net.map_intro").into_owned()
+                },
                 t!("net.map_ok").into_owned(),
             ),
         }
@@ -1121,6 +1134,7 @@ impl NetDialog {
 
     fn render_smb_fields(&self, window: &Window, cx: &mut Context<Self>) -> gpui::Div {
         let is_map = matches!(self.kind, NetDialogKind::Map { .. });
+        let folders = self.shell.shares_are_folders();
         div()
             .flex()
             .flex_col()
@@ -1128,10 +1142,15 @@ impl NetDialog {
             .when(is_map, |d| {
                 d.child(label(t!("net.folder").into_owned()))
                     .child(field(&self.folder, window, cx))
-                    .child(label(t!("net.letter").into_owned()))
+            })
+            // Linux has no drive letters: a share is a folder of its own.
+            .when(is_map && !folders, |d| {
+                d.child(label(t!("net.letter").into_owned()))
                     .child(self.render_letters(cx))
             })
-            .child(label(if is_map {
+            .child(label(if is_map && folders {
+                t!("net.user_optional_linux").into_owned()
+            } else if is_map {
                 t!("net.user_optional").into_owned()
             } else {
                 t!("net.user").into_owned()
@@ -1402,6 +1421,7 @@ impl Render for NetDialog {
         let (title, intro, ok) = self.texts();
         let is_map = matches!(self.kind, NetDialogKind::Map { .. });
         let remote = self.is_remote();
+        let folders = self.shell.shares_are_folders();
         let (ok, ok_danger) = match &self.pending_key {
             Some(p) if p.changed => (t!("net.key_replace").into_owned(), true),
             Some(_) => (t!("net.key_trust").into_owned(), false),
@@ -1428,7 +1448,7 @@ impl Render for NetDialog {
             .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.submit(cx))),
         )
         .danger(ok_danger)
-        .when(is_map && !remote, |d| {
+        .when(is_map && !remote && !folders, |d| {
             d.child(
                 Link::new("net-system-dialog", t!("net.use_system").into_owned())
                     .key_stop()
@@ -1461,7 +1481,11 @@ impl Render for NetDialog {
             .child(
                 Checkbox::new(
                     "net-remember",
-                    t!("net.remember").into_owned(),
+                    if folders && !remote {
+                        t!("net.remember_linux").into_owned()
+                    } else {
+                        t!("net.remember").into_owned()
+                    },
                     self.remember,
                 )
                 .key_stop()
