@@ -80,7 +80,7 @@ impl Explorer {
         let text = self
             .display_path()
             .filter(|_| !self.path_bar.on_home())
-            .map_or_default(arke_core::path::shown_text);
+            .map_or_default(arke_core::path::typed_text);
         self.path_bar.editing = true;
         self.path_bar.begin_edit(text, cx);
         let focus = self.path_bar.input.read(cx).focus_handle(cx);
@@ -191,6 +191,17 @@ impl Explorer {
             None => text,
         };
         let expanded = self.services.shell.expand_env(&text);
+        // Linux: `\\server\share\…` (or `smb://…`) is the share's folder of gvfs's when it is
+        // mounted; one that isn't opens the dialog that connects it.
+        if self.services.shell.shares_are_folders()
+            && let Some(share) = self.services.shell.typed_share(&expanded)
+        {
+            match share {
+                Ok(folder) => self.open_from_path_bar(folder, cx),
+                Err(share) => cx.emit(super::ExplorerEvent::NetLogin(share)),
+            }
+            return;
+        }
         // `shell:...` and `::{CLSID}`: Explorer's places Arke can't list (#504).
         if let Some(arg) = namespace_argument(&expanded) {
             self.open_namespace(arg, cx);

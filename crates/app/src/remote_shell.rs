@@ -2416,6 +2416,15 @@ impl Shell for RemoteShell {
     fn net_connect(&self, request: &NetConnect) -> Result<Option<u32>, ShellError> {
         self.inner.net_connect(request)
     }
+    fn shares_are_folders(&self) -> bool {
+        self.inner.shares_are_folders()
+    }
+    fn typed_share(&self, typed: &str) -> Option<Result<PathBuf, PathBuf>> {
+        self.inner.typed_share(typed)
+    }
+    fn share_folder(&self, share: &Path) -> Option<PathBuf> {
+        self.inner.share_folder(share)
+    }
     fn net_disconnect(&self, drive: &Path) -> Result<(), ShellError> {
         self.inner.net_disconnect(drive)
     }

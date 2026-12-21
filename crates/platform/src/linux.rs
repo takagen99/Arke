@@ -33,6 +33,7 @@ pub mod os_release;
 pub mod pdf;
 pub mod recent;
 pub mod secrets;
+pub mod smb;
 pub mod system;
 pub mod templates;
 pub mod terminal;

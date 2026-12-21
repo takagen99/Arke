@@ -92,6 +92,10 @@ pub(crate) fn shown_name(names: &Names, path: &Path) -> Option<String> {
 /// What a folder is called where no custom names are at hand: a phone by its name, any other as
 /// [`arke_core::path::shown_name`] has it.
 pub(crate) fn folder_name(path: &Path) -> String {
+    // A share gvfs mounted (Linux) by its own name, not gvfs's `smb-share:server=…` for it.
+    if let Some(share) = arke_core::path::gvfs_share(path).filter(|s| s.rest.is_empty()) {
+        return share.share;
+    }
     crate::remote_shell::phone_name(path).unwrap_or_else(|| arke_core::path::shown_name(path))
 }
 
