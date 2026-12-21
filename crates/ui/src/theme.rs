@@ -1897,6 +1897,28 @@ fn drop_shadow(color: Rgba, y: f32, blur: f32) -> BoxShadow {
     }
 }
 
+/// The shadow a window drawing its own frame casts (Linux, `chrome::client_frame`): GTK 4's
+/// `window.csd`, which OpenXplorer keeps: `0 3px 9px 1px` at 50% while the window is active,
+/// `0 2px 6px 2px` at 20% behind another, around a 1px edge (23% and 18%). CSS blurs by twice the
+/// Gaussian's sigma, which is what GPUI takes: 9px and 6px are sigmas of 4.5 and 3.
+pub fn window_shadow(active: bool) -> Vec<BoxShadow> {
+    let (y, blur, spread, opacity, edge) = if active {
+        (3., 4.5, 1., 0.5, 0.23)
+    } else {
+        (2., 3., 2., 0.2, 0.18)
+    };
+    vec![
+        BoxShadow {
+            spread_radius: px(1.),
+            ..drop_shadow(alpha(p().veil, edge), 0., 0.)
+        },
+        BoxShadow {
+            spread_radius: px(spread),
+            ..drop_shadow(alpha(p().veil, opacity), y, blur)
+        },
+    ]
+}
+
 /// Light theme: the edge of a floating surface, a contact shadow all round (no offset, a small
 /// sigma) in place of a drawn hairline (#403). The hairline was darker than the shadow right
 /// beside it, so the edge read as a pen stroke; the contact shadow is darkest at the edge and
