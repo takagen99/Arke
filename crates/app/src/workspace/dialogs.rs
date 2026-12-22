@@ -396,9 +396,8 @@ impl Workspace {
                         Some(folder) if self.services.shell.shares_are_folders() => {
                             let text = path.to_string_lossy();
                             let mut target = folder.clone();
-                            target.extend(
-                                text.split(['\\', '/']).filter(|p| !p.is_empty()).skip(2),
-                            );
+                            target
+                                .extend(text.split(['\\', '/']).filter(|p| !p.is_empty()).skip(2));
                             target
                         }
                         _ => path,

@@ -23,9 +23,9 @@ use parking_lot::Mutex;
 use rust_i18n::t;
 
 use crate::shell::{
-    Access, ClipboardFiles, FileOp, KnownFolder, NetConnect, OpOutcome, OpProgress, Place, PlaceKind,
-    SettledOp, Shell, ShellError, ShellMenu, ShellMenuEntry, TypeApp, Undo, WallClock, WindowRef,
-    open_groups, short_time_text,
+    Access, ClipboardFiles, FileOp, KnownFolder, NetConnect, OpOutcome, OpProgress, Place,
+    PlaceKind, SettledOp, Shell, ShellError, ShellMenu, ShellMenuEntry, TypeApp, Undo, WallClock,
+    WindowRef, open_groups, short_time_text,
 };
 
 /// The operating system's shell on Linux.
@@ -199,7 +199,9 @@ fn connect_share(request: &NetConnect) -> Result<Option<u32>, ShellError> {
         Err(e) if smb::already_mounted(&e) => {}
         Err(smb::ConnectError::NoGio) => return Err(fail(t!("net.smb_no_gio").into_owned())),
         Err(smb::ConnectError::TimedOut) => {
-            return Err(fail(t!("net.smb_timeout", server = share.server).into_owned()));
+            return Err(fail(
+                t!("net.smb_timeout", server = share.server).into_owned(),
+            ));
         }
         Err(smb::ConnectError::SignInRefused) => {
             return Err(fail(if login.is_some() {
@@ -219,7 +221,10 @@ fn connect_share(request: &NetConnect) -> Result<Option<u32>, ShellError> {
     match arke_platform::linux::secrets::save_smb_password(&share.server, domain, user, password) {
         Ok(()) => Ok(None),
         Err(err) => {
-            log::info!("keyring: the password for {} wasn't saved: {err}", share.server);
+            log::info!(
+                "keyring: the password for {} wasn't saved: {err}",
+                share.server
+            );
             Ok(Some(0))
         }
     }
@@ -568,6 +573,12 @@ impl Shell for SystemShell {
         true
     }
 
+    /// gvfs connects SMB shares here ([`Self::net_connect`]), so the add dialog offers them and a
+    /// typed `smb://` or `\\server\share` is opened, not refused as on a system that can't.
+    fn connects_smb(&self) -> bool {
+        true
+    }
+
     fn typed_share(&self, typed: &str) -> Option<Result<PathBuf, PathBuf>> {
         let share = smb::Share::parse(typed)?;
         let rest = smb::rest_of(typed);
@@ -584,7 +595,10 @@ impl Shell for SystemShell {
     }
 
     fn share_folder(&self, share: &Path) -> Option<PathBuf> {
-        smb::mounted_folder(&smb::gvfs_root(), &smb::Share::parse(&share.to_string_lossy())?)
+        smb::mounted_folder(
+            &smb::gvfs_root(),
+            &smb::Share::parse(&share.to_string_lossy())?,
+        )
     }
 
     fn net_disconnect(&self, drive: &Path) -> Result<(), ShellError> {
@@ -705,6 +719,14 @@ impl Shell for SystemShell {
         };
         open_with(&entry, &[path.to_path_buf()])?;
         Ok(true)
+    }
+
+    /// The desktop's own app chooser (the portal's, as every program on it gets), which opens the
+    /// file with the pick; closing it opens nothing and is no error.
+    fn choose_app(&self, path: &Path, _owner: Option<WindowRef>) -> Result<(), ShellError> {
+        debug_assert!(!arke_core::fs::is_ui_thread());
+        arke_platform::linux::open_with_chooser::choose_app(path)?;
+        Ok(())
     }
 
     fn run_with_files(&self, program: &Path, files: &[PathBuf]) -> Result<(), ShellError> {

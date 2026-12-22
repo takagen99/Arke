@@ -294,7 +294,9 @@ fn unescape_gvfs(text: &str) -> String {
     let mut i = 0;
     while i < bytes.len() {
         if bytes[i] == b'%'
-            && let Some(b) = text.get(i + 1..i + 3).and_then(|h| u8::from_str_radix(h, 16).ok())
+            && let Some(b) = text
+                .get(i + 1..i + 3)
+                .and_then(|h| u8::from_str_radix(h, 16).ok())
         {
             out.push(b);
             i += 3;
@@ -562,6 +564,21 @@ pub fn key(path: &Path) -> String {
         Site::Archive(place) => place.key(),
         Site::Unknown => path.to_string_lossy().into_owned(),
     }
+}
+
+/// The [`key`] of `name` (a name, or names joined by the separator) in the folder on the disk
+/// keyed `folder`: the key of the joined path, without building the path first. For callers that
+/// key many items of one folder.
+#[must_use]
+pub fn child_key(folder: &str, name: &str) -> String {
+    let name = local_key(name);
+    let mut key = String::with_capacity(folder.len() + 1 + name.len());
+    key.push_str(folder);
+    if !key.ends_with(SEP) {
+        key.push(SEP);
+    }
+    key.push_str(&name);
+    key
 }
 
 #[cfg(windows)]
@@ -1251,6 +1268,24 @@ mod tests {
         }
     }
 
+    /// A child's key is the key of the joined path, below a drive root too.
+    #[test]
+    #[cfg(windows)]
+    fn a_child_key_is_the_joined_paths() {
+        for (folder, name) in [
+            (r"C:\Users", "Me"),
+            (r"C:\", "Users"),
+            (r"\\?\D:\Data", r"Photos\2024"),
+        ] {
+            let joined = Path::new(folder).join(name);
+            assert_eq!(
+                child_key(&key(Path::new(folder)), name),
+                key(&joined),
+                "{joined:?}"
+            );
+        }
+    }
+
     /// A key keyed again is the same key. (A drive root's key is `c:\`; `c:` is another place,
     /// although the custom names in settings still save a root that way for older versions.)
     #[test]
@@ -1342,17 +1377,31 @@ mod unix_tests {
         assert_eq!(share.server, "130.12.16.153");
         assert_eq!(share.share, "usb_transfers");
         assert_eq!(share.root, PathBuf::from(root));
-        assert_eq!(typed_text(&path), r"\\130.12.16.153\usb_transfers\Ai Lin\2026");
-        assert_eq!(typed_text(Path::new(root)), r"\\130.12.16.153\usb_transfers");
+        assert_eq!(
+            typed_text(&path),
+            r"\\130.12.16.153\usb_transfers\Ai Lin\2026"
+        );
+        assert_eq!(
+            typed_text(Path::new(root)),
+            r"\\130.12.16.153\usb_transfers"
+        );
         let crumbs = breadcrumbs(&path);
         let labels: Vec<&str> = crumbs.iter().map(|(l, _)| l.as_str()).collect();
         assert_eq!(labels, ["130.12.16.153", "usb_transfers", "Ai Lin", "2026"]);
         assert_eq!(crumbs[0].1, PathBuf::from(root));
         assert_eq!(crumbs[3].1, path);
-        let escaped = Path::new("/run/user/1000/gvfs/smb-share:domain=CORP,server=nas,share=my%20files,user=me");
+        let escaped = Path::new(
+            "/run/user/1000/gvfs/smb-share:domain=CORP,server=nas,share=my%20files,user=me",
+        );
         assert_eq!(gvfs_share(escaped).unwrap().share, "my files");
-        assert_eq!(gvfs_share(Path::new("/run/user/1000/gvfs/mtp:host=Phone")), None);
-        assert_eq!(gvfs_share(Path::new("/home/me/smb-share:server=a,share=b")), None);
+        assert_eq!(
+            gvfs_share(Path::new("/run/user/1000/gvfs/mtp:host=Phone")),
+            None
+        );
+        assert_eq!(
+            gvfs_share(Path::new("/home/me/smb-share:server=a,share=b")),
+            None
+        );
         assert_eq!(typed_text(Path::new("/home/me")), "/home/me");
     }
 
