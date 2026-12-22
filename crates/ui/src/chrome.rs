@@ -269,13 +269,18 @@ pub fn client_frame(content: impl IntoElement, window: &mut Window) -> AnyElemen
 
 /// Windows draws the window's frame and shadow itself.
 #[cfg(windows)]
-pub fn client_frame(content: impl gpui::IntoElement, _window: &mut gpui::Window) -> gpui::AnyElement {
+pub fn client_frame(
+    content: impl gpui::IntoElement,
+    _window: &mut gpui::Window,
+) -> gpui::AnyElement {
     gpui::IntoElement::into_any_element(content)
 }
 
 /// What a window's background must be for [`client_frame`]'s margin to show what is behind it:
 /// transparent where the window draws its own frame, else `opaque`.
-pub fn frame_background(opaque: gpui::WindowBackgroundAppearance) -> gpui::WindowBackgroundAppearance {
+pub fn frame_background(
+    opaque: gpui::WindowBackgroundAppearance,
+) -> gpui::WindowBackgroundAppearance {
     if cfg!(windows) || opaque != gpui::WindowBackgroundAppearance::Opaque {
         opaque
     } else {

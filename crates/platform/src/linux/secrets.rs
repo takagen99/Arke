@@ -244,7 +244,11 @@ fn save(host: &str, user: &str, secret: &str) -> zbus::Result<()> {
 
 /// The attributes gvfs gives a shared folder's password (`gvfskeyring.c`, libsecret's
 /// `org.gnome.keyring.NetworkPassword` schema): what it looks up before asking for one.
-fn smb_attributes<'a>(server: &'a str, domain: &'a str, user: &'a str) -> HashMap<&'static str, &'a str> {
+fn smb_attributes<'a>(
+    server: &'a str,
+    domain: &'a str,
+    user: &'a str,
+) -> HashMap<&'static str, &'a str> {
     HashMap::from([
         ("xdg:schema", "org.gnome.keyring.NetworkPassword"),
         ("protocol", "smb"),
@@ -269,7 +273,11 @@ pub fn save_smb_password(server: &str, domain: &str, user: &str, secret: &str) -
 
 /// Saves `secret` under `label` and `attributes` in the default keyring, over an item with the
 /// same attributes.
-fn save_item(label: String, attributes: HashMap<&'static str, &str>, secret: &str) -> zbus::Result<()> {
+fn save_item(
+    label: String,
+    attributes: HashMap<&'static str, &str>,
+    secret: &str,
+) -> zbus::Result<()> {
     let session = Session::open()?;
     let properties: HashMap<&str, Value<'_>> = HashMap::from([
         ("org.freedesktop.Secret.Item.Label", Value::from(label)),

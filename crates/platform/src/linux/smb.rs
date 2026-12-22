@@ -40,7 +40,10 @@ impl Share {
             .or_else(|| text.strip_prefix("SMB:"))
             .unwrap_or(text);
         let text = text.replace('/', "\\");
-        let mut parts = text.strip_prefix(r"\\")?.split('\\').filter(|p| !p.is_empty());
+        let mut parts = text
+            .strip_prefix(r"\\")?
+            .split('\\')
+            .filter(|p| !p.is_empty());
         let server = parts.next()?.to_owned();
         let share = parts.next()?.to_owned();
         Some(Self { server, share })
@@ -51,7 +54,11 @@ impl Share {
         let account = login.map_or_else(String::new, |(domain, user)| {
             format!("{};{}@", encode(domain), encode(user))
         });
-        format!("smb://{account}{}/{}", encode_host(&self.server), encode(&self.share))
+        format!(
+            "smb://{account}{}/{}",
+            encode_host(&self.server),
+            encode(&self.share)
+        )
     }
 
     /// How the sidebar names it: `share (server)`.
@@ -331,11 +338,26 @@ mod tests {
     #[test]
     fn shares_are_read_in_windows_and_uri_forms() {
         let s = share("130.12.16.153", "usb_transfers");
-        assert_eq!(Share::parse(r"\\130.12.16.153\usb_transfers"), Some(s.clone()));
-        assert_eq!(Share::parse(r"\\130.12.16.153\usb_transfers\sub\dir"), Some(s.clone()));
-        assert_eq!(Share::parse("//130.12.16.153/usb_transfers"), Some(s.clone()));
-        assert_eq!(Share::parse("smb://130.12.16.153/usb_transfers/"), Some(s.clone()));
-        assert_eq!(Share::parse(" \"\\\\130.12.16.153\\usb_transfers\" "), Some(s));
+        assert_eq!(
+            Share::parse(r"\\130.12.16.153\usb_transfers"),
+            Some(s.clone())
+        );
+        assert_eq!(
+            Share::parse(r"\\130.12.16.153\usb_transfers\sub\dir"),
+            Some(s.clone())
+        );
+        assert_eq!(
+            Share::parse("//130.12.16.153/usb_transfers"),
+            Some(s.clone())
+        );
+        assert_eq!(
+            Share::parse("smb://130.12.16.153/usb_transfers/"),
+            Some(s.clone())
+        );
+        assert_eq!(
+            Share::parse(" \"\\\\130.12.16.153\\usb_transfers\" "),
+            Some(s)
+        );
         assert_eq!(Share::parse(r"\\server"), None);
         assert_eq!(Share::parse("server/share"), None);
         assert_eq!(Share::parse(""), None);
@@ -364,7 +386,10 @@ mod tests {
         assert_eq!(split_account(r"CORP\me"), ("CORP".into(), "me".into()));
         assert_eq!(split_account("CORP/me"), ("CORP".into(), "me".into()));
         assert_eq!(split_account(" me "), (DEFAULT_DOMAIN.into(), "me".into()));
-        assert_eq!(split_account(r"\me"), (DEFAULT_DOMAIN.into(), r"\me".into()));
+        assert_eq!(
+            split_account(r"\me"),
+            (DEFAULT_DOMAIN.into(), r"\me".into())
+        );
     }
 
     #[test]
@@ -388,11 +413,17 @@ mod tests {
         std::fs::create_dir(&folder).unwrap();
         std::fs::create_dir(dir.path().join("mtp:host=Phone")).unwrap();
         assert_eq!(mounted_shares(dir.path()).len(), 1);
-        assert_eq!(mounted_folder(dir.path(), &share("NAS", "Files")), Some(folder.clone()));
+        assert_eq!(
+            mounted_folder(dir.path(), &share("NAS", "Files")),
+            Some(folder.clone())
+        );
         assert_eq!(mounted_folder(dir.path(), &share("nas", "other")), None);
         assert!(is_share_folder(dir.path(), &folder));
         assert!(!is_share_folder(dir.path(), &folder.join("sub")));
-        assert!(!is_share_folder(dir.path(), &dir.path().join("mtp:host=Phone")));
+        assert!(!is_share_folder(
+            dir.path(),
+            &dir.path().join("mtp:host=Phone")
+        ));
     }
 
     #[test]
@@ -411,7 +442,10 @@ mod tests {
             ConnectError::Failed("Failed to mount Windows share: No route to host".into())
         );
         assert_eq!(
-            failure("gio: smb://nas/files/: Failed to mount Windows share: Host is down\n", uri),
+            failure(
+                "gio: smb://nas/files/: Failed to mount Windows share: Host is down\n",
+                uri
+            ),
             ConnectError::Failed("Failed to mount Windows share: Host is down".into())
         );
         assert!(already_mounted(&failure(
