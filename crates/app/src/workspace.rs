@@ -64,6 +64,7 @@ mod tabghost;
 mod tabmove;
 mod tabs;
 mod tabstrip;
+mod terminal_dock;
 mod title_bar;
 mod tooltips;
 // The uninstaller is Windows-only (`crate::uninstall`).
@@ -142,6 +143,7 @@ pub(crate) fn bind_keys(cx: &mut App) {
     crate::net_dialog::bind_keys(cx);
     crate::archive_password::bind_keys(cx);
     crate::compress_dialog::bind_keys(cx);
+    crate::terminal::bind_keys(cx);
     crate::recycle_bin::bind_keys(cx);
     crate::home::bind_keys(cx);
     crate::page_filter::bind_keys(cx);
@@ -223,6 +225,8 @@ struct Tab {
     compare: Option<saved::CompareState>,
     /// Dual pane put together from two tabs (`panes::Merged`, #1300).
     merged: Option<panes::Merged>,
+    /// The terminal panel docked on its right (`terminal_dock.rs`).
+    terminal: Option<terminal_dock::TerminalDock>,
 }
 
 impl Tab {
@@ -259,6 +263,7 @@ impl Tab {
             synced: false,
             compare: None,
             merged: None,
+            terminal: None,
         }
     }
 }
@@ -366,6 +371,8 @@ pub(crate) struct Dividers {
     sidebar_from: f32,
     /// Dragging the divider between the panes.
     panes: bool,
+    /// Dragging the terminal panel's left edge (`terminal_dock.rs`).
+    terminal: bool,
 }
 
 /// The Ctrl+T palette over the window: the one open (and the window's subscription to it), and

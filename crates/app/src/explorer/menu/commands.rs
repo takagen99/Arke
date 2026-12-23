@@ -231,6 +231,12 @@ impl Explorer {
                 });
             }
             C::OpenTerminal => self.open_terminal(&targets),
+            C::OpenCmdPane => {
+                self.open_pane_terminal(&targets, crate::terminal::TerminalKind::CommandPrompt, cx);
+            }
+            C::OpenShellPane => {
+                self.open_pane_terminal(&targets, crate::terminal::TerminalKind::PowerShell, cx);
+            }
             C::Compress => self.start_compress(&targets, cx),
             C::CompressAs => self.ask_compress(&targets, cx),
             C::MoveToNewFolder => self.move_into_new_folder(cx),
@@ -566,6 +572,27 @@ impl Explorer {
                 .into_owned())));
             }
         });
+    }
+
+    /// A `kind` shell docked on the right of the tab, in the selected folder or the one shown.
+    fn open_pane_terminal(
+        &self,
+        targets: &[(PathBuf, bool)],
+        kind: crate::terminal::TerminalKind,
+        cx: &mut Context<Self>,
+    ) {
+        let dir = match targets.first() {
+            Some((p, true)) => p.clone(),
+            Some((_, false)) => return,
+            None => match self.current_path() {
+                Some(p) => p.to_path_buf(),
+                None => return,
+            },
+        };
+        if arke_core::site::off_disk(&dir) {
+            return;
+        }
+        cx.emit(ExplorerEvent::OpenTerminalDock { kind, dir });
     }
 
     /// Windows' own "Open with" dialog for `path`, owned by this window.

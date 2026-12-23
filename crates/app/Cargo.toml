@@ -19,6 +19,7 @@ name = "arke"
 path = "src/main.rs"
 
 [dependencies]
+alacritty_terminal.workspace = true
 arke-core.workspace = true
 arke-lang.workspace = true
 arke-notes.workspace = true

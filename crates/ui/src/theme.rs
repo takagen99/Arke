@@ -343,6 +343,31 @@ fn by_room(compact: f32, standard: f32, comfortable: f32) -> Pixels {
     })
 }
 
+// --- The terminal panel (`app/src/terminal.rs`) ---
+// A terminal draws the colours the programs in it ask for, on its own dark scheme whatever
+// Arke's theme is, as Windows Terminal does.
+
+/// A colour of the terminal's scheme, or one a program in it asked for.
+pub fn terminal_color(red: u8, green: u8, blue: u8) -> Hsla {
+    Rgba {
+        r: f32::from(red) / 255.,
+        g: f32::from(green) / 255.,
+        b: f32::from(blue) / 255.,
+        a: 1.,
+    }
+    .into()
+}
+
+/// The terminal panel's title bar.
+pub fn terminal_header() -> Hsla {
+    terminal_color(0x1F, 0x1F, 0x1F)
+}
+
+/// The terminal panel's title.
+pub fn terminal_header_text() -> Hsla {
+    terminal_color(0xCC, 0xCC, 0xCC)
+}
+
 /// Space between the paper and the window's right and bottom edges, between the two papers of a
 /// split tab and before its shared preview. About what Edge leaves around its page; the same
 /// when maximized or snapped, as in Edge.

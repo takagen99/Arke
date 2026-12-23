@@ -8,6 +8,8 @@
 # drive, merges written as they go, folder renames by id), the phone helper process, and
 # finishing copies the copy engine stops on for long paths. "Compress to…" adds about 337 KB:
 # writing 7z (sevenz-rust2's LZMA2 encoder and AES-256), measured 60,760,576 -> 61,105,664 bytes.
+# The upstream 0.14.2 merge measured 61,692,416; the terminal side pane (alacritty_terminal: the
+# grid, escape sequences, ConPTY) adds 735,232, to 62,427,648.
 # Raising it is a deliberate change: do it in the pull request that adds the weight, with a reason
 # in the commit message.
-61300000
+62600000

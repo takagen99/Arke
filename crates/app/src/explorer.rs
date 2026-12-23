@@ -780,6 +780,11 @@ pub(crate) enum ExplorerEvent {
     ArchivePassword(crate::archive_password::PasswordAsk),
     /// "Compress to…": the workspace asks how, then calls `start_compress_with`.
     CompressAsk(crate::compress_dialog::CompressAsk),
+    /// "Open Command Prompt / Terminal in side pane": the workspace docks one in `dir`.
+    OpenTerminalDock {
+        kind: crate::terminal::TerminalKind,
+        dir: PathBuf,
+    },
     /// Moved to another folder (recorded in Recent).
     /// Arrived at a folder; `stepped` when the history recorded a step back to where it was.
     /// `kind` is how it got there (a history menu jump moves the timeline only once it lands).

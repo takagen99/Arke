@@ -224,6 +224,9 @@ impl Workspace {
             }
             ExplorerEvent::ArchivePassword(ask) => self.ask_password(source, ask, window, cx),
             ExplorerEvent::CompressAsk(ask) => self.ask_compress(source, ask, window, cx),
+            ExplorerEvent::OpenTerminalDock { kind, dir } => {
+                self.open_terminal_dock(tab_ix, *kind, dir.clone(), window, cx);
+            }
             ExplorerEvent::NetLogin(path) => {
                 // The pane that asked (`locate` found it at tab_ix, pane_ix) reopens the path.
                 let view = Some(source.clone());
@@ -261,14 +264,17 @@ impl Workspace {
                 path,
                 stepped,
                 kind,
-            } => self.on_navigated(
-                source,
-                (tab_ix, pane_ix),
-                path,
-                (*stepped, *kind),
-                window,
-                cx,
-            ),
+            } => {
+                self.terminal_follow(tab_ix, pane_ix, path, cx);
+                self.on_navigated(
+                    source,
+                    (tab_ix, pane_ix),
+                    path,
+                    (*stepped, *kind),
+                    window,
+                    cx,
+                );
+            }
             ExplorerEvent::ToggleSync => self.toggle_sync(tab_ix, cx),
             ExplorerEvent::RenamePlace(path) => self.rename_shown_place(path, window, cx),
             ExplorerEvent::FolderMenu { path, position } => {

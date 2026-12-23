@@ -2228,6 +2228,10 @@ const TEST_HOOKS: &[(&str, &str)] = &[
         REACHES,
     ),
     ("app/workspace/dialogs.rs net_dialog_for_test", REACHES),
+    ("app/workspace/terminal_dock.rs terminal_for_test", REACHES),
+    // What the shell wrote: the panel draws it as styled text runs, which the a11y tree doesn't
+    // carry cell by cell.
+    ("app/terminal.rs screen_for_test", DRAWN),
     ("app/workspace/dialogs.rs compress_dialog_for_test", REACHES),
     // Asks as "Compress to…" in a pane's menu does, for the keyboard check of every dialog.
     ("app/workspace/dialogs.rs ask_compress_for_test", REACHES),
