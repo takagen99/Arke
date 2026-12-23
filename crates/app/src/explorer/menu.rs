@@ -205,6 +205,10 @@ pub(crate) enum MenuCommand {
     Redo,
     /// Open in terminal (the selected folder, or the current one).
     OpenTerminal,
+    /// A Command Prompt docked on the right of the tab, in the folder (Windows).
+    OpenCmdPane,
+    /// PowerShell (the user's shell on Linux) docked on the right of the tab, in the folder.
+    OpenShellPane,
     /// Compress the selection into one zip.
     Compress,
     /// "Compress to…": asks for the name, zip or 7z, the level and a password first.
@@ -367,7 +371,7 @@ pub(crate) const fn glyph_for(command: MenuCommand) -> Option<Icon> {
         C::NewFolder | C::NewFolderIn | C::MoveToNewFolder => Icon::FolderPlus,
         C::Undo => Icon::Undo,
         C::Redo => Icon::Redo,
-        C::OpenTerminal => Icon::Terminal,
+        C::OpenTerminal | C::OpenCmdPane | C::OpenShellPane => Icon::Terminal,
         C::Compress | C::CompressAs | C::ExtractAll => Icon::Zip,
         C::Refresh => Icon::Refresh,
         C::ViewDetails => Icon::ViewList,

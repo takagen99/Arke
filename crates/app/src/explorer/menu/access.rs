@@ -235,8 +235,10 @@ mod access_tests {
 
     /// No key for these: every letter of their words was taken by something they share a menu
     /// with.
-    const NO_KEY: [(&str, &str); 7] = [
+    const NO_KEY: [(&str, &str); 8] = [
         ("fr", "fav_file_remove"),
+        // Every free letter of a folder's menu is "Open Command Prompt in side pane"'s.
+        ("pt-BR", "shell_pane"),
         ("es", "copy_rel"),
         ("es", "link"),
         ("es", "keep"),
@@ -253,13 +255,13 @@ mod access_tests {
     const MENUS: &[(&str, &str)] = &[
         (
             "folder",
-            "open open_tab new search_folder fav_add terminal compress compress_as move_new new_window shelf \
+            "open open_tab new search_folder fav_add terminal cmd_pane shell_pane compress compress_as move_new new_window shelf \
          copy_path reveal props more new_folder cut copy rename delete copy_rel link keep \
          free",
         ),
         (
             "folder_rm",
-            "open open_tab new search_folder fav_remove terminal compress compress_as move_new new_window \
+            "open open_tab new search_folder fav_remove terminal cmd_pane shell_pane compress compress_as move_new new_window \
          shelf copy_path reveal props more new_folder cut copy rename delete copy_rel link \
          keep free",
         ),
@@ -300,12 +302,12 @@ mod access_tests {
         ),
         (
             "background",
-            "new paste redo_op view sort_by refresh copy_path open_explorer terminal fav_add \
+            "new paste redo_op view sort_by refresh copy_path open_explorer terminal cmd_pane shell_pane fav_add \
          props more undo",
         ),
         (
             "background_rm",
-            "new paste redo_op view sort_by refresh copy_path open_explorer terminal fav_remove \
+            "new paste redo_op view sort_by refresh copy_path open_explorer terminal cmd_pane shell_pane fav_remove \
          props more undo",
         ),
         (
@@ -327,12 +329,12 @@ mod access_tests {
         ("header", "fit_col fit_cols reset_cols"),
         (
             "background_op",
-            "new paste redo_op view sort_by refresh copy_path open_explorer terminal fav_add \
+            "new paste redo_op view sort_by refresh copy_path open_explorer terminal cmd_pane shell_pane fav_add \
          props more undo_op",
         ),
         (
             "background_rm_op",
-            "new paste redo_op view sort_by refresh copy_path open_explorer terminal fav_remove \
+            "new paste redo_op view sort_by refresh copy_path open_explorer terminal cmd_pane shell_pane fav_remove \
          props more undo_op",
         ),
         // The sidebar's, Home's and the tab strip's menus (#795). A drive or network place has its
@@ -398,7 +400,8 @@ mod access_tests {
          new_folder_in=menu.new_folder_in search_folder=menu.search_in_folder \
          fav_add=sidebar.add_favorite fav_remove=sidebar.remove_favorite \
          fav_file_add=sidebar.add_favorite fav_file_remove=sidebar.remove_favorite \
-         terminal=menu.open_terminal extract_to=menu.extract_to extract_each=menu.extract_each \
+         terminal=menu.open_terminal cmd_pane=menu.open_cmd_pane \
+         shell_pane=menu.open_shell_pane extract_to=menu.extract_to extract_each=menu.extract_each \
          extract_here=menu.extract_here set_bg=menu.set_background \
          import=menu.import_settings compress=menu.compress compress_as=menu.compress_as \
          move_new=menu.move_to_new_folder \
@@ -531,7 +534,7 @@ mod access_tests {
     /// "Compress to…" too: every letter of its words is another row's in these languages, so it
     /// is `(Y)` after the text (another free letter where Y is taken; Z is what tests press for
     /// a key no row has).
-    const AFTER_THE_TEXT: [(&str, &str); 13] = [
+    const AFTER_THE_TEXT: [(&str, &str); 22] = [
         ("en", "fav_add"),
         ("en", "fav_remove"),
         ("en", "fav_file_add"),
@@ -545,6 +548,16 @@ mod access_tests {
         ("ru", "compress_as"),
         ("uk", "compress_as"),
         ("it", "compress_as"),
+        // The side pane terminals: a folder's menu has no free letter in their words.
+        ("en", "cmd_pane"),
+        ("en", "shell_pane"),
+        ("de", "shell_pane"),
+        ("es", "cmd_pane"),
+        ("pt-BR", "cmd_pane"),
+        ("vi", "shell_pane"),
+        ("it", "shell_pane"),
+        ("pl", "shell_pane"),
+        ("uk", "shell_pane"),
     ];
 
     /// A letter that is not in its label would fall back to `(K)` after the text, which is right

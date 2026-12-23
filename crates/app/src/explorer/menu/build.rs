@@ -722,6 +722,9 @@ impl Explorer {
                     None,
                     C::OpenTerminal,
                 ),
+            ]);
+            entries.extend(pane_terminal_rows());
+            entries.extend([
                 MenuEntry::Separator,
                 item(pin_label(pinned), None, C::TogglePin),
                 // The folder's own, as Alt+Enter with nothing selected; Windows' would open
@@ -811,6 +814,7 @@ impl Explorer {
                 None,
                 C::OpenTerminal,
             ));
+            entries.extend(pane_terminal_rows());
         }
         let name = path
             .file_name()
@@ -1267,6 +1271,26 @@ impl Explorer {
     }
 }
 
+/// "Open Command Prompt in side pane" (Windows) and "Open Terminal in side pane": a shell docked on
+/// the right of the tab (`terminal.rs`), beside "Open in Terminal", which opens Windows Terminal.
+pub(super) fn pane_terminal_rows() -> Vec<MenuEntry> {
+    use MenuCommand as C;
+    let mut rows = Vec::new();
+    if cfg!(windows) {
+        rows.push(item(
+            lab("cmd_pane", t!("menu.open_cmd_pane")),
+            None,
+            C::OpenCmdPane,
+        ));
+    }
+    rows.push(item(
+        lab("shell_pane", t!("menu.open_shell_pane")),
+        None,
+        C::OpenShellPane,
+    ));
+    rows
+}
+
 /// Which "Context menu" setting toggles this entry (`workspace/menuprefs.rs`). Basic entries have
 /// none and can't be hidden.
 fn pref_key(entry: &MenuEntry) -> Option<&'static str> {
@@ -1286,7 +1310,7 @@ fn pref_key(entry: &MenuEntry) -> Option<&'static str> {
             C::Undo | C::Redo => Some("undo"),
             // The rows only a place's menu has (`workspace/sidebar/menu.rs`).
             C::Side(_, key) => key,
-            C::OpenTerminal => Some("terminal"),
+            C::OpenTerminal | C::OpenCmdPane | C::OpenShellPane => Some("terminal"),
             C::ExtractToFolder | C::ExtractHere | C::ExtractAll => Some("extract"),
             C::Compress | C::CompressAs => Some("archive"),
             C::CopyToPeer | C::MoveToPeer => Some("panes"),
@@ -1402,6 +1426,8 @@ const fn local_only(command: &MenuCommand) -> bool {
     matches!(
         command,
         C::OpenTerminal
+            | C::OpenCmdPane
+            | C::OpenShellPane
             | C::Compress
             | C::CompressAs
             | C::ExtractToFolder

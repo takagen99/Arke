@@ -127,6 +127,7 @@ mod tab_menu;
 mod tab_strip;
 mod tabs;
 mod taken_name;
+mod terminal_dock;
 mod tests_columns;
 mod tests_commands;
 mod tests_home_favorites;

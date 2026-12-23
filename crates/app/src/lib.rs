@@ -132,6 +132,7 @@ mod page_filter;
 mod palette;
 #[cfg(windows)]
 mod phone_host;
+mod terminal;
 // Where Arke keeps its files; part of the platform layer (`platform/src/paths.rs`)
 use platform::paths;
 mod place_names;

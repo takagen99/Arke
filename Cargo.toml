@@ -30,6 +30,9 @@ license = "AGPL-3.0-only"
 publish = false
 
 [workspace.dependencies]
+# The embedded terminal panel (terminal/): its grid, escape sequences, and the shell it runs
+# through ConPTY on Windows and a pseudo-terminal on Linux.
+alacritty_terminal = { version = "0.26", default-features = false }
 # Linux: the C library's calls the standard library doesn't wrap (local time, ...)
 libc = "0.2"
 # Linux: text in the locale's legacy character set (Big5, EUC-JP, ...); already in the build

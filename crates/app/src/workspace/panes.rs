@@ -15,7 +15,7 @@ use crate::splitter::{DragEnd, Splitter};
 use crate::theme;
 
 /// Minimum width of each side in dual pane.
-fn pane_min() -> gpui::Pixels {
+pub(super) fn pane_min() -> gpui::Pixels {
     crate::theme::scaled_px(420.)
 }
 
@@ -298,7 +298,10 @@ impl Workspace {
         let reserve = self
             .shared_preview
             .map_or(px(0.), crate::explorer::SharedPreview::reserve);
-        let width = window.viewport_size().width - theme::sidebar_width() - reserve;
+        let width = window.viewport_size().width
+            - theme::sidebar_width()
+            - reserve
+            - self.terminal_reserve();
         let ratio = (x - theme::sidebar_width()) / width;
         let min = (pane_min() / width).min(0.5);
         self.tabs[self.active].ratio = ratio.clamp(min, 1. - min);
@@ -342,7 +345,24 @@ impl Workspace {
             .h_full()
             .children(title_row)
             .children(self.tab_strip_under_bar(window, cx))
-            .child(self.render_pane_area(window, cx))
+            .child(
+                // The terminal panel, when the tab has one, docks on the right of its panes.
+                div()
+                    .flex()
+                    .flex_1()
+                    .min_h_0()
+                    .w_full()
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .flex_1()
+                            .min_w_0()
+                            .h_full()
+                            .child(self.render_pane_area(window, cx)),
+                    )
+                    .children(self.render_terminal_dock(window, cx)),
+            )
             .into_any_element()
     }
 
@@ -496,7 +516,8 @@ impl Workspace {
     }
 
     /// Content area width (right of the sidebar), from the last painted viewport width.
+    /// The room the tab's panes share: the window beside the sidebar, less the terminal panel.
     fn panes_width_hint(&self) -> gpui::Pixels {
-        self.last_viewport_width - theme::sidebar_width()
+        self.last_viewport_width - theme::sidebar_width() - self.terminal_reserve()
     }
 }

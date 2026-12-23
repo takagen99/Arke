@@ -12,7 +12,7 @@ use rust_i18n::t;
 use super::access::own_access;
 use super::build::{
     add_cloud_items, archive_menu, buttons_as_rows, file_pin_label, hide_entries, more_options,
-    order_slot, pin_label, remote_menu,
+    order_slot, pane_terminal_rows, pin_label, remote_menu,
 };
 use super::open_with::open_with_submenu;
 use super::{KEYED, MenuCommand, MenuEntry, MenuItem, action, decorate, item, lab, lab_with};
@@ -551,8 +551,9 @@ fn folder() -> Vec<MenuEntry> {
             None,
             C::OpenTerminal,
         ),
-        MenuEntry::Separator,
     ];
+    rows.extend(pane_terminal_rows());
+    rows.push(MenuEntry::Separator);
     rows.extend(moving_rows());
     rows.extend([
         MenuEntry::Separator,
@@ -612,7 +613,7 @@ fn several() -> Vec<MenuEntry> {
 /// A folder's empty space, every row it can have.
 fn background() -> Vec<MenuEntry> {
     use MenuCommand as C;
-    vec![
+    [
         submenu("new", t!("menu.new"), Some(Icon::Plus), "new"),
         item(lab("paste", t!("menu.paste")), KEYED, C::Paste),
         item(lab("undo", t!("menu.undo")), KEYED, C::Undo),
@@ -632,6 +633,10 @@ fn background() -> Vec<MenuEntry> {
             None,
             C::OpenTerminal,
         ),
+    ]
+    .into_iter()
+    .chain(pane_terminal_rows())
+    .chain([
         MenuEntry::Separator,
         item(pin_label(false), None, C::TogglePin),
         item(
@@ -641,7 +646,8 @@ fn background() -> Vec<MenuEntry> {
         ),
         MenuEntry::Separator,
         more_options(),
-    ]
+    ])
+    .collect()
 }
 
 /// A folder's or a drive's menu in the sidebar or on Home (`Workspace::folder_menu`): the window's
