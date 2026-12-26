@@ -55,6 +55,20 @@ pub(crate) struct CompressChoice {
     pub(crate) hide_names: bool,
 }
 
+impl CompressChoice {
+    /// "Compress to “name.zip”": a plain zip, normal compression, no password.
+    pub(crate) fn zip(stem: String) -> Self {
+        Self {
+            stem,
+            format: ArchiveFormat::Zip,
+            level: CompressLevel::Normal,
+            password: None,
+            zip_encryption: ZipEncryption::default(),
+            hide_names: false,
+        }
+    }
+}
+
 /// The password stays out of logs and test failures.
 impl std::fmt::Debug for CompressChoice {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {

@@ -1,3 +1,7 @@
+// Copyright (C) 2026 Koimsurai
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms under section 7 of the license: see NOTICE.
+
 //! Access keys: the letter that picks a row of a menu, how a row and an icon button show it,
 //! and what a typed letter comes to.
 
@@ -235,80 +239,89 @@ mod access_tests {
 
     /// No key for these: every letter of their words was taken by something they share a menu
     /// with.
-    const NO_KEY: [(&str, &str); 8] = [
+    const NO_KEY: [(&str, &str); 18] = [
+        ("en", "tags"),
+        ("de", "tags"),
+        ("ru", "tags"),
+        ("vi", "tags"),
+        ("it", "tags"),
+        ("uk", "tags"),
         ("fr", "fav_file_remove"),
-        // Every free letter of a folder's menu is "Open Command Prompt in side pane"'s.
-        ("pt-BR", "shell_pane"),
         ("es", "copy_rel"),
         ("es", "link"),
         ("es", "keep"),
         ("es", "free"),
         ("es", "compare"),
         ("pt-BR", "compare"),
+        ("pl", "sync"),
+        ("pt-BR", "move_group"),
+        ("fr", "move_group"),
+        ("it", "move_group"),
+        ("vi", "move_group"),
     ];
 
     /// The own items each menu can show at once, by their `access.*` key. An item that never shows
     /// with another (a folder's "Add to favorites" and "Remove from favorites") is in its own
     /// copy of the menu. "Open with <app>", the pane items and the PC search ones have no key.
-    const BUTTONS: &[&str] = &["new_folder", "cut", "copy", "rename", "delete"];
+    const BUTTONS: &[&str] = &["cut", "copy", "rename", "delete"];
 
     const MENUS: &[(&str, &str)] = &[
         (
             "folder",
-            "open open_tab new search_folder fav_add terminal cmd_pane shell_pane compress compress_as move_new new_window shelf \
-         copy_path reveal props more new_folder cut copy rename delete copy_rel link keep \
+            "open open_tab new search_folder fav_add terminal cmd_pane shell_pane compress compress_as move_new new_window tags \
+         shelf copy_path reveal props more new_folder cut copy rename delete copy_rel link keep \
          free",
         ),
         (
             "folder_rm",
             "open open_tab new search_folder fav_remove terminal cmd_pane shell_pane compress compress_as move_new new_window \
-         shelf copy_path reveal props more new_folder cut copy rename delete copy_rel link \
+         tags shelf copy_path reveal props more new_folder cut copy rename delete copy_rel link \
          keep free",
         ),
         (
             "file_archive",
-            "open compress compress_as move_new choose_app fav_file_add shelf copy_path reveal props more cut \
+            "open compress compress_as move_new choose_app fav_file_add tags shelf copy_path reveal props more cut \
          copy rename delete extract_to extract_here copy_rel link keep free",
         ),
         (
             "file_archive_rm",
-            "open compress compress_as move_new choose_app fav_file_remove shelf copy_path reveal props more \
+            "open compress compress_as move_new choose_app fav_file_remove tags shelf copy_path reveal props more \
          cut copy rename delete extract_to extract_here copy_rel link keep free",
         ),
         (
             "files_archives",
-            "open compress compress_as move_new shelf copy_path reveal props more cut copy rename delete \
+            "open compress compress_as move_new tags shelf copy_path reveal props more cut copy rename delete \
          extract_each extract_here copy_rel keep free",
         ),
         (
             "file_image",
-            "open compress compress_as move_new choose_app fav_file_add shelf copy_path reveal props more cut \
+            "open compress compress_as move_new choose_app fav_file_add tags shelf copy_path reveal props more cut \
          copy rename delete set_bg copy_rel link keep free",
         ),
         (
             "file_image_rm",
-            "open compress compress_as move_new choose_app fav_file_remove shelf copy_path reveal props more \
+            "open compress compress_as move_new choose_app fav_file_remove tags shelf copy_path reveal props more \
          cut copy rename delete set_bg copy_rel link keep free",
         ),
         (
             "file_json",
-            "open compress compress_as move_new choose_app fav_file_add shelf copy_path reveal props more cut \
+            "open compress compress_as move_new choose_app fav_file_add tags shelf copy_path reveal props more cut \
          copy rename delete import copy_rel link keep free",
         ),
         (
             "file_lnk",
-            "open compress compress_as move_new choose_app fav_file_add shelf copy_path reveal props more cut \
+            "open compress compress_as move_new choose_app fav_file_add tags shelf copy_path reveal props more cut \
          copy rename delete file_location copy_rel link keep free",
         ),
         (
             "background",
             "new paste redo_op view sort_by refresh copy_path open_explorer terminal cmd_pane shell_pane fav_add \
-         props more undo",
+         props more undo paste_shortcut",
         ),
         (
             "background_rm",
             "new paste redo_op view sort_by refresh copy_path open_explorer terminal cmd_pane shell_pane fav_remove \
-         props more undo",
+         props more undo paste_shortcut",
         ),
         (
             "view_sub",
@@ -327,6 +340,9 @@ mod access_tests {
         ),
         ("drop", "drop_move drop_copy drop_shortcut drop_cancel"),
         ("header", "fit_col fit_cols reset_cols"),
+        // The status row's, with tags on and off.
+        ("status", "tags_off"),
+        ("status_off", "tags_on"),
         (
             "background_op",
             "new paste redo_op view sort_by refresh copy_path open_explorer terminal cmd_pane shell_pane fav_add \
@@ -346,8 +362,8 @@ mod access_tests {
         ),
         (
             "side_folder_rm",
-            "open_tab fav_remove move_list move_tiles rename disconnect eject format cleanup \
-         search_net forget secure terminal open_explorer copy_path props",
+            "open_tab fav_remove move_list move_tiles move_group rename change_icon reset_icon disconnect \
+         eject format cleanup search_net forget secure terminal open_explorer copy_path props",
         ),
         (
             "side_subfolder",
@@ -356,8 +372,8 @@ mod access_tests {
         ),
         (
             "side_subfolder_rm",
-            "open_tab fav_remove move_list move_tiles rename terminal open_explorer copy_item \
-         copy_path props",
+            "open_tab fav_remove move_list move_tiles move_group rename change_icon reset_icon terminal \
+         open_explorer copy_item copy_path props",
         ),
         // A folder of the tree, with the list's icon buttons.
         (
@@ -372,7 +388,8 @@ mod access_tests {
         ),
         (
             "side_file_rm",
-            "open file_location fav_file_remove rename copy_item copy_path props more",
+            "open file_location fav_file_remove move_group rename change_icon reset_icon copy_item copy_path \
+         props more",
         ),
         (
             "side_tab",
@@ -383,6 +400,27 @@ mod access_tests {
             "side_tab_rm",
             "pin_tab rename_tab dup_tab fav_remove close_tab close_others close_right \
          close_dups close_all reopen_tab unsplit close_side save_ws",
+        ),
+        // With the window in two sides, and with one folder shown.
+        (
+            "side_tab_sides",
+            "pin_tab rename_tab dup_tab fav_add close_tab close_others close_right close_dups \
+         close_all reopen_tab tab_side tab_copy_side unsplit save_ws",
+        ),
+        (
+            "side_tab_sides_rm",
+            "pin_tab rename_tab dup_tab fav_remove close_tab close_others close_right \
+         close_dups close_all reopen_tab tab_side tab_copy_side unsplit save_ws",
+        ),
+        (
+            "side_tab_beside",
+            "pin_tab rename_tab dup_tab fav_add close_tab close_others close_right close_dups \
+         close_all reopen_tab tab_beside tab_copy_side save_ws",
+        ),
+        (
+            "side_tab_beside_rm",
+            "pin_tab rename_tab dup_tab fav_remove close_tab close_others close_right \
+         close_dups close_all reopen_tab tab_beside tab_copy_side save_ws",
         ),
         (
             "side_window",
@@ -408,11 +446,12 @@ mod access_tests {
          new_window=menu.open_new_window link=menu.go_to_link_target \
          file_location=menu.open_file_location choose_app=menu.open_with_menu \
          choose_other=menu.choose_another_app \
-         shelf=menu.add_to_shelf copy_path=menu.copy_path copy_rel=menu.copy_relative_path \
+         tags=tag.list tags_off=tag.turn_off tags_on=tag.turn_on shelf=menu.add_to_shelf copy_path=menu.copy_path copy_rel=menu.copy_relative_path \
          reveal=menu.reveal_in_explorer props=menu.properties more=menu.more_options \
          keep=menu.keep_on_device free=menu.free_up_space cut=menu.cut copy=menu.copy \
          copy_item=menu.copy \
-         rename=menu.rename delete=menu.delete paste=menu.paste undo=menu.undo \
+         rename=menu.rename delete=menu.delete paste=menu.paste \
+         paste_shortcut=menu.paste_shortcut undo=menu.undo \
          undo_op=menu.undo_op redo_op=menu.redo_op refresh=menu.refresh \
          open_explorer=menu.open_in_explorer view=menu.view view_details=menu.view_details \
          view_list=view.list view_icons=view.icons view_columns=settings.view_columns \
@@ -425,6 +464,8 @@ mod access_tests {
          drop_move=dnd.menu_move drop_copy=dnd.menu_copy drop_shortcut=dnd.menu_shortcut \
          drop_cancel=dnd.menu_cancel sync=compare.sync_tip compare=compare.compare_tip \
          move_list=sidebar.move_to_list move_tiles=sidebar.move_to_tiles \
+         move_group=sidebar.move_to_group \
+         change_icon=sidebar.change_icon reset_icon=sidebar.reset_icon \
          disconnect=sidebar.disconnect_drive eject=sidebar.eject format=menu.format_drive \
          cleanup=menu.disk_cleanup search_net=sidebar.search_network \
          forget=sidebar.forget_share secure=sidebar.require_secure pin_tab=sidebar.pin_tab \
@@ -433,7 +474,8 @@ mod access_tests {
          close_right=sidebar.close_tabs_right close_dups=sidebar.close_duplicate_tabs \
          rename_tab=menu.rename \
          reopen_tab=sidebar.reopen_closed_tab unsplit=sidebar.unsplit \
-         close_side=sidebar.close_side save_ws=workspaces.save_tabs \
+         close_side=sidebar.close_side tab_side=sidebar.tab_side \
+         tab_beside=sidebar.tab_beside tab_copy_side=sidebar.tab_copy_side save_ws=workspaces.save_tabs \
          win_min=window.minimize win_max=window.maximize \
          win_restore=window.restore win_close=window.close settings=settings.menu \
          restore=recycle.restore open_from=recycle.open_from purge=recycle.purge";
@@ -534,30 +576,28 @@ mod access_tests {
     /// "Compress to…" too: every letter of its words is another row's in these languages, so it
     /// is `(Y)` after the text (another free letter where Y is taken; Z is what tests press for
     /// a key no row has).
-    const AFTER_THE_TEXT: [(&str, &str); 22] = [
+    const AFTER_THE_TEXT: [(&str, &str); 19] = [
         ("en", "fav_add"),
         ("en", "fav_remove"),
         ("en", "fav_file_add"),
         ("en", "fav_file_remove"),
-        ("en", "compress_as"),
+        // This fork's "Compress to…" and side pane terminals: every letter of their words is another
+        // row's in these languages.
+        ("cs", "compress_as"),
         ("de", "compress_as"),
-        ("es", "compress_as"),
-        ("pt-BR", "compress_as"),
-        ("fr", "compress_as"),
-        ("pl", "compress_as"),
-        ("ru", "compress_as"),
-        ("uk", "compress_as"),
-        ("it", "compress_as"),
-        // The side pane terminals: a folder's menu has no free letter in their words.
-        ("en", "cmd_pane"),
+        ("en", "compress_as"),
         ("en", "shell_pane"),
-        ("de", "shell_pane"),
-        ("es", "cmd_pane"),
-        ("pt-BR", "cmd_pane"),
-        ("vi", "shell_pane"),
+        ("es", "compress_as"),
+        ("fr", "cmd_pane"),
+        ("fr", "compress_as"),
+        ("it", "cmd_pane"),
+        ("it", "compress_as"),
         ("it", "shell_pane"),
-        ("pl", "shell_pane"),
-        ("uk", "shell_pane"),
+        ("pl", "compress_as"),
+        ("pt-BR", "cmd_pane"),
+        ("pt-BR", "compress_as"),
+        ("pt-BR", "shell_pane"),
+        ("uk", "compress_as"),
     ];
 
     /// A letter that is not in its label would fall back to `(K)` after the text, which is right
