@@ -131,6 +131,7 @@ fn read_back_here(
         local_time: &|_| None,
         password,
         workers: 1,
+        taken: None,
     };
     extract(archive, &out, archive_kind(&name).unwrap(), &opts)?;
     Ok(std::fs::read_to_string(out.join("a.txt")).unwrap())

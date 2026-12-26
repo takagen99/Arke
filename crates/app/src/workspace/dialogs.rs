@@ -1,3 +1,7 @@
+// Copyright (C) 2026 Koimsurai
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms under section 7 of the license: see NOTICE.
+
 //! The dialogs the window opens over its tabs: Arke's own network sign-in and connect dialog, and
 //! the password of an archive being extracted (#346) or looked into (#515), asked for one archive
 //! after another when several want one (#407).
@@ -313,9 +317,7 @@ impl Workspace {
         match slot.wanted {
             Wanted::Extract(view, ask) => {
                 if password.is_some() {
-                    view.update(cx, |v, cx| {
-                        v.extract_archive(ask.archive, ask.here, password, cx);
-                    });
+                    view.update(cx, |v, cx| v.extract_with(ask, password, cx));
                 }
             }
             Wanted::Answer(question) => {
@@ -344,9 +346,13 @@ impl Workspace {
     ) {
         let view = self.active_view().clone();
         let ask = PasswordAsk {
+            parent: archive
+                .parent()
+                .map_or_default(std::path::Path::to_path_buf),
             archive,
             here: false,
             wrong: false,
+            as_admin: false,
         };
         self.ask_password(&view, &ask, window, cx);
     }
@@ -380,10 +386,7 @@ impl Workspace {
                 );
             }
             NetDialogEvent::UseSystemDialog => self.system_drive_dialog(true, window, cx),
-            NetDialogEvent::Connected {
-                not_remembered,
-                folder,
-            } => {
+            NetDialogEvent::Connected { not_remembered } => {
                 // Reload the sidebar drives and reopen the path in the tab that asked to log in.
                 self.reload_all_places(cx);
                 let view = slot
@@ -391,34 +394,21 @@ impl Workspace {
                     .as_ref()
                     .map_or_else(|| self.active_view().clone(), |(view, _)| view.clone());
                 if let Some((view, path)) = slot.after {
-                    // Linux: the share connected is a folder of gvfs's; what was asked for is in it.
-                    let path = match folder {
-                        Some(folder) if self.services.shell.shares_are_folders() => {
-                            let text = path.to_string_lossy();
-                            let mut target = folder.clone();
-                            target
-                                .extend(text.split(['\\', '/']).filter(|p| !p.is_empty()).skip(2));
-                            target
-                        }
-                        _ => path,
+                    // Where shares are mounted as folders (Linux), the address opens in the one
+                    // the share has now.
+                    let shell = &self.services.shell;
+                    let path = match path.to_str().filter(|_| shell.mounts_smb()) {
+                        Some(address) => shell.smb_folder(address).unwrap_or(path),
+                        None => path,
                     };
                     view.update(cx, |v, cx| {
                         v.navigate(path, arke_core::NavKind::New, cx);
-                    });
-                } else if let Some(folder) = folder.clone() {
-                    // Linux: the share is a folder of gvfs's, with no drive letter to find it by.
-                    view.update(cx, |v, cx| {
-                        v.navigate(folder, arke_core::NavKind::New, cx);
                     });
                 }
                 // Connected all the same; the error line says what didn't work (after the
                 // navigation, which clears it).
                 if let Some(code) = *not_remembered {
-                    let text = if view.read(cx).services.shell.shares_are_folders() {
-                        rust_i18n::t!("net.not_remembered_linux").into_owned()
-                    } else {
-                        rust_i18n::t!("net.not_remembered", code = code).into_owned()
-                    };
+                    let text = rust_i18n::t!("net.not_remembered", code = code).into_owned();
                     view.update(cx, |v, cx| {
                         v.error = Some(text);
                         cx.notify();
