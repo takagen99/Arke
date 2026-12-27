@@ -1,3 +1,7 @@
+// Copyright (C) 2026 Koimsurai
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms under section 7 of the license: see NOTICE.
+
 //! "Compress to…": the name of the new archive, zip or 7z, how hard it is compressed, and a
 //! password if it gets one. A few choices rather than 7-Zip's dozens: Enter takes them as they
 //! stand, which is what "Compress to “name.zip”" does at once.

@@ -1,5 +1,6 @@
 ---
 default: minor
+area: files
 ---
 
 An archive's menu has "Open in split pane", to drag files out of it into the other pane, and the password of a protected archive can be shown as it is typed

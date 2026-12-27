@@ -1,5 +1,6 @@
 ---
 default: patch
+area: menu
 ---
 
 A menu row whose key isn't a letter of its words shows the key at the right edge, where shortcuts are, instead of "(Q)" after the text

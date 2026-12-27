@@ -576,7 +576,7 @@ mod access_tests {
     /// "Compress to…" too: every letter of its words is another row's in these languages, so it
     /// is `(Y)` after the text (another free letter where Y is taken; Z is what tests press for
     /// a key no row has).
-    const AFTER_THE_TEXT: [(&str, &str); 19] = [
+    const AFTER_THE_TEXT: [(&str, &str); 20] = [
         ("en", "fav_add"),
         ("en", "fav_remove"),
         ("en", "fav_file_add"),
@@ -598,6 +598,7 @@ mod access_tests {
         ("pt-BR", "compress_as"),
         ("pt-BR", "shell_pane"),
         ("uk", "compress_as"),
+        ("ru", "shell_pane"),
     ];
 
     /// A letter that is not in its label would fall back to `(K)` after the text, which is right

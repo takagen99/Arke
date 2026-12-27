@@ -1,5 +1,6 @@
 ---
 default: minor
+area: files
 ---
 
 "Compress to…" asks for the archive's name, zip or 7z, how hard to compress it and an optional password (ZipCrypto or AES-256 for a zip, AES-256 for a 7z, whose file names can be encrypted too); "Compress to “name.zip”" still makes a zip at once

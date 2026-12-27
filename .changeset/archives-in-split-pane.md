@@ -1,5 +1,6 @@
 ---
 default: minor
+area: files
 ---
 
 Settings › File operations › Archives › "Open archives in the split pane": a zip or 7z opened from the list opens beside its folder, to drag files out of it
