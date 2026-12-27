@@ -1,3 +1,7 @@
+// Copyright (C) 2026 Koimsurai
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms under section 7 of the license: see NOTICE.
+
 //! The terminal panel docked on the right of a tab: a Command Prompt or PowerShell (on Linux, the
 //! user's shell) running in the folder it was opened on, drawn by Arke itself.
 //!

@@ -1,5 +1,6 @@
 ---
 default: minor
+area: tabs
 ---
 
 A folder's menu has "Open Command Prompt in side pane" and "Open Terminal in side pane" (PowerShell): the shell runs in a panel docked on the right of the tab, inside Arke, and follows the folder the pane shows while it waits at an empty prompt

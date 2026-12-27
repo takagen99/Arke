@@ -1,3 +1,7 @@
+// Copyright (C) 2026 Koimsurai
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms under section 7 of the license: see NOTICE.
+
 //! GPUI tests for the terminal panel docked on the right of a tab: a real Command Prompt opened
 //! from a folder's menu, typed into, following the pane to another folder and closing on `exit`.
 //! Windows only: it runs cmd.exe through ConPTY.

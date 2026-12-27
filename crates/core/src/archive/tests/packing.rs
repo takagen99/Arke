@@ -1,3 +1,7 @@
+// Copyright (C) 2026 Koimsurai
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms under section 7 of the license: see NOTICE.
+
 //! New archives as "Compress to…" makes them: zip or 7z, at each level, with a password or
 //! without; each extracts again to what it was made from, and only with its password.
 //!

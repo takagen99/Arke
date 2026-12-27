@@ -1,3 +1,7 @@
+// Copyright (C) 2026 Koimsurai
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms under section 7 of the license: see NOTICE.
+
 //! GPUI tests for "Compress to…": the menu has it beside "Compress to “name.zip”", the dialog
 //! asks for the name, zip or 7z, the level and a password, and checks the name and that the
 //! passwords match before anything is made.

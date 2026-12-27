@@ -1,3 +1,7 @@
+// Copyright (C) 2026 Koimsurai
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms under section 7 of the license: see NOTICE.
+
 //! The terminal's colours: Windows Terminal's default scheme (Campbell) for the 16 named ones,
 //! xterm's 6×6×6 cube and grey ramp for the rest of the 256, and what a program set itself.
 
