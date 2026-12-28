@@ -14,7 +14,6 @@ use gpui::{
     App, ClickEvent, Context, ElementId, Entity, EventEmitter, FocusHandle, Focusable, KeyBinding,
     SharedString, Subscription, Window, actions, div, prelude::*,
 };
-use rust_i18n::t;
 
 use crate::a11y::A11yExt as _;
 use crate::components::Checkbox;
