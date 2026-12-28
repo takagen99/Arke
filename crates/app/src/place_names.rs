@@ -28,7 +28,10 @@ pub(crate) fn listed_among(places: &[Place], share: &Path) -> bool {
     let key = arke_core::path::key(share);
     places.iter().any(|p| {
         matches!(p.kind, PlaceKind::Drive { remote: true, .. })
-            && arke_core::path::key(&p.path) == key
+            && (arke_core::path::key(&p.path) == key
+                // Linux: the folder gvfs mounted the share in.
+                || arke_core::path::gvfs_share(&p.path)
+                    .is_some_and(|g| g.unc().eq_ignore_ascii_case(&share.to_string_lossy())))
     })
 }
 

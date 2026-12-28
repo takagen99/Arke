@@ -2277,6 +2277,14 @@ pub(crate) trait Shell: Send + Sync + 'static {
         let _ = address;
         None
     }
+    /// Mounts the share of `address` again without asking (after a restart, where shares are
+    /// mounted: [`Self::mounts_smb`]), signed in as the keyring remembers for it or as the system
+    /// can by itself, and gives the address's folder; `None` when that isn't enough, and signing
+    /// in is asked. Waits for the server: background thread.
+    fn reconnect_smb(&self, address: &str) -> Option<PathBuf> {
+        let _ = address;
+        None
+    }
     /// Disconnects a network drive (`Z:\`). Background thread.
     fn net_disconnect(&self, drive: &Path) -> Result<(), ShellError> {
         let _ = drive;

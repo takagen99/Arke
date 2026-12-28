@@ -487,6 +487,26 @@ impl Shell for SystemShell {
         Some(folder)
     }
 
+    fn reconnect_smb(&self, address: &str) -> Option<PathBuf> {
+        debug_assert!(!arke_core::fs::is_ui_thread());
+        let (server, share, below) = arke_core::net::smb_parts(address)?;
+        let root = arke_platform::linux::gvfs_devices::gvfs_root();
+        let kept = arke_platform::linux::secrets::load_share(&server, &share);
+        let credentials = kept
+            .as_ref()
+            .map(|(user, password)| (user.as_str(), password.as_str()));
+        match arke_platform::linux::smb::mount(&root, &server, &share, credentials) {
+            Ok(mut folder) => {
+                folder.extend(below);
+                Some(folder)
+            }
+            Err(err) => {
+                log::info!("\\\\{server}\\{share} not mounted again by itself: {err}");
+                None
+            }
+        }
+    }
+
     fn net_connect(&self, request: &crate::shell::NetConnect) -> Result<Option<u32>, ShellError> {
         debug_assert!(!arke_core::fs::is_ui_thread());
         let (server, share, _) = request
@@ -500,7 +520,13 @@ impl Shell for SystemShell {
             .map(|(user, password)| (user.as_str(), password.as_str()));
         let root = arke_platform::linux::gvfs_devices::gvfs_root();
         arke_platform::linux::smb::mount(&root, &server, &share, credentials)?;
-        // gvfs keeps no password unless the keyring is asked to; nothing to report.
+        // gvfs keeps no password, so Arke's keyring item does, for mounting the share again after
+        // a restart (`reconnect_smb`); a keyring that won't is only logged.
+        if request.remember
+            && let Some((user, password)) = credentials
+        {
+            arke_platform::linux::secrets::save_share(&server, &share, user, password);
+        }
         Ok(None)
     }
 
