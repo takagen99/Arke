@@ -120,12 +120,17 @@ impl Session {
     /// Arke's items for `host` and `user`, unlocked when they can be (the user may be asked);
     /// the locked ones are left out.
     fn find(&self, host: &str, user: &str) -> zbus::Result<Vec<OwnedObjectPath>> {
+        self.search(&attributes(host, user))
+    }
+
+    /// The items with all of `attributes`, unlocked (the keyring asks to, if it is locked).
+    fn search(&self, attributes: &HashMap<&str, &str>) -> zbus::Result<Vec<OwnedObjectPath>> {
         let reply = self.bus.call_method(
             Some(SERVICE),
             SERVICE_PATH,
             Some(SERVICE_IFACE),
             "SearchItems",
-            &(attributes(host, user),),
+            &(attributes,),
         )?;
         let (mut unlocked, locked): (Vec<OwnedObjectPath>, Vec<OwnedObjectPath>) =
             reply.body().deserialize()?;
@@ -218,6 +223,14 @@ impl Drop for Session {
 fn load(host: &str, user: &str) -> zbus::Result<Option<String>> {
     let session = Session::open()?;
     let items = session.find(host, user)?;
+    Ok(read_secret(&session, &items)?.map(|(_, secret)| secret))
+}
+
+/// The secret of the first of `items` the keyring gives, with that item's path.
+fn read_secret(
+    session: &Session,
+    items: &[OwnedObjectPath],
+) -> zbus::Result<Option<(OwnedObjectPath, String)>> {
     if items.is_empty() {
         return Ok(None);
     }
@@ -230,28 +243,30 @@ fn load(host: &str, user: &str) -> zbus::Result<Option<String>> {
     )?;
     let mut secrets: HashMap<OwnedObjectPath, Secret> = reply.body().deserialize()?;
     // The first item searched for that has one, as the search ordered them.
-    let found = items
-        .iter()
-        .find_map(|item| secrets.get(item))
-        .map(|(_, _, value, _)| String::from_utf8(value.clone()).ok());
+    let found = items.iter().find_map(|item| {
+        let (_, _, value, _) = secrets.get(item)?;
+        Some((item.clone(), String::from_utf8(value.clone()).ok()?))
+    });
     for (_, _, value, _) in secrets.values_mut() {
         value.fill(0);
     }
-    Ok(found.flatten())
+    Ok(found)
 }
 
 /// Saves `secret` as the password for `user` on `host` in the default keyring, over the one saved
 /// before.
 fn save(host: &str, user: &str, secret: &str) -> zbus::Result<()> {
+    store(label(host), attributes(host, user), secret)
+}
+
+/// Saves (replaces) the item with `attributes`, named `label`.
+fn store(label: String, attributes: HashMap<&str, &str>, secret: &str) -> zbus::Result<()> {
     let session = Session::open()?;
     let properties: HashMap<&str, Value<'_>> = HashMap::from([
-        (
-            "org.freedesktop.Secret.Item.Label",
-            Value::from(label(host)),
-        ),
+        ("org.freedesktop.Secret.Item.Label", Value::from(label)),
         (
             "org.freedesktop.Secret.Item.Attributes",
-            Value::from(attributes(host, user)),
+            Value::from(attributes),
         ),
     ]);
     let mut value = secret.as_bytes().to_vec();
@@ -284,8 +299,13 @@ fn save(host: &str, user: &str, secret: &str) -> zbus::Result<()> {
 
 /// Deletes the password saved for `user` on `host`.
 fn forget(host: &str, user: &str) -> zbus::Result<()> {
+    delete(&attributes(host, user))
+}
+
+/// Deletes every item with all of `attributes`.
+fn delete(attributes: &HashMap<&str, &str>) -> zbus::Result<()> {
     let session = Session::open()?;
-    for item in session.find(host, user)? {
+    for item in session.search(attributes)? {
         let reply =
             session
                 .bus
@@ -294,6 +314,68 @@ fn forget(host: &str, user: &str) -> zbus::Result<()> {
         session.prompt(&prompt)?;
     }
     Ok(())
+}
+
+/// The schema of the sign-ins Arke keeps for shared folders (SMB), apart from its other passwords:
+/// one item per share, with the user who signs in to it.
+pub const SHARE_SCHEMA: &str = "io.github.koimsurai.Arke.Share";
+
+/// The attributes of the item for `\\server\share` (without the user, which a search for it
+/// doesn't know).
+fn share_attributes<'a>(server: &'a str, share: &'a str) -> HashMap<&'static str, &'a str> {
+    HashMap::from([
+        ("xdg:schema", SHARE_SCHEMA),
+        ("server", server),
+        ("share", share),
+    ])
+}
+
+/// Remembers who signs in to `\\server\share`, and the password, in place of what was kept for
+/// it: "Remember my credentials" was ticked. Talks to the keyring: background thread. Failures
+/// are only logged.
+pub fn save_share(server: &str, share: &str, user: &str, password: &str) {
+    let server = server.to_ascii_lowercase();
+    let share = share.to_ascii_lowercase();
+    if let Err(err) = delete(&share_attributes(&server, &share)) {
+        log::info!("keyring: nothing replaced for \\\\{server}\\{share}: {err}");
+    }
+    let mut attributes = share_attributes(&server, &share);
+    attributes.insert("user", user);
+    if let Err(err) = store(format!(r"Arke: \\{server}\{share}"), attributes, password) {
+        log::warn!("keyring did not save the sign-in for \\\\{server}\\{share}: {err}");
+    }
+}
+
+/// The user and password kept for `\\server\share`, if any. Talks to the keyring (which may ask
+/// to be unlocked): background thread.
+pub fn load_share(server: &str, share: &str) -> Option<(String, String)> {
+    let server = server.to_ascii_lowercase();
+    let share = share.to_ascii_lowercase();
+    let found = (|| {
+        let session = Session::open()?;
+        let items = session.search(&share_attributes(&server, &share))?;
+        let Some((item, password)) = read_secret(&session, &items)? else {
+            return Ok(None);
+        };
+        let reply = session.bus.call_method(
+            Some(SERVICE),
+            &item,
+            Some("org.freedesktop.DBus.Properties"),
+            "Get",
+            &(ITEM_IFACE, "Attributes"),
+        )?;
+        let value: OwnedValue = reply.body().deserialize()?;
+        let attributes = HashMap::<String, String>::try_from(value)?;
+        Ok(attributes.get("user").map(|user| (user.clone(), password)))
+    })();
+    match found {
+        Ok(found) => found,
+        Err(err) => {
+            let err: zbus::Error = err;
+            log::info!("keyring: no sign-in read for \\\\{server}\\{share}: {err}");
+            None
+        }
+    }
 }
 
 #[cfg(test)]
@@ -308,6 +390,15 @@ mod tests {
         assert_eq!(attributes.get("user"), Some(&"me"));
         assert_eq!(attributes.len(), 3);
         assert_eq!(label("nas.local"), "Arke: nas.local");
+    }
+
+    #[test]
+    fn a_share_s_sign_in_is_kept_apart_from_other_passwords() {
+        let attributes = share_attributes("nas", "media");
+        assert_eq!(attributes.get("xdg:schema"), Some(&SHARE_SCHEMA));
+        assert_eq!(attributes.get("server"), Some(&"nas"));
+        assert_eq!(attributes.get("share"), Some(&"media"));
+        assert_ne!(SHARE_SCHEMA, SCHEMA);
     }
 
     /// Against a real keyring: run alone on a session bus of its own with an unlocked keyring

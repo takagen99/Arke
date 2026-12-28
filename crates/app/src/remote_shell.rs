@@ -2633,6 +2633,9 @@ impl Shell for RemoteShell {
     fn smb_folder(&self, address: &str) -> Option<PathBuf> {
         self.inner.smb_folder(address)
     }
+    fn reconnect_smb(&self, address: &str) -> Option<PathBuf> {
+        self.inner.reconnect_smb(address)
+    }
     fn connects_smb(&self) -> bool {
         self.inner.connects_smb()
     }

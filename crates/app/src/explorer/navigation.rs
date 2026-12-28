@@ -296,6 +296,9 @@ impl Explorer {
         select: Vec<Arc<str>>,
         cx: &mut Context<Self>,
     ) {
+        let Some(path) = self.share_folder(path, kind, &select, cx) else {
+            return;
+        };
         // A network location was opened, so the NAS is awake and global search can refresh its
         // index.
         crate::global_search::GlobalSearch::wake(&path, cx);
@@ -453,6 +456,55 @@ impl Explorer {
             });
             handed
         });
+    }
+
+    /// Where shares are folders the system mounts (Linux, gvfs): `path` as the folder to open. An
+    /// address (`\\server\share\a`, from the Network list, the session or a link) opens in its
+    /// share's folder; so does a share's folder from before a restart, when gvfs mounted it under
+    /// the same name. A share that isn't mounted is mounted first, on a thread, signed in as the
+    /// keyring remembers (or as the system can by itself), and then opened; when that isn't
+    /// enough, signing in is asked, which opens it. `None`: the tab goes there later, or not.
+    fn share_folder(
+        &mut self,
+        path: PathBuf,
+        kind: NavKind,
+        select: &[Arc<str>],
+        cx: &mut Context<Self>,
+    ) -> Option<PathBuf> {
+        let shell = Arc::clone(&self.services.shell);
+        if !shell.mounts_smb() {
+            return Some(path);
+        }
+        let address = match path.to_str().filter(|t| arke_core::net::is_smb_address(t)) {
+            Some(address) => address.to_owned(),
+            None => match arke_core::path::gvfs_share(&path) {
+                // Asks gvfs's own folder, which answers without the server.
+                Some(share) if !path.exists() => share.unc(),
+                _ => return Some(path),
+            },
+        };
+        if let Some(folder) = shell.smb_folder(&address) {
+            return Some(folder);
+        }
+        let Some(unc) = arke_core::net::smb_unc(&address).map(PathBuf::from) else {
+            return Some(path);
+        };
+        let select = select.to_vec();
+        let mounted =
+            crate::ask::on_thread("share-reconnect", move || shell.reconnect_smb(&address));
+        cx.spawn(async move |this, cx| {
+            let folder = mounted.await.flatten();
+            let _ = this.update(cx, |this, cx| match folder {
+                Some(folder) => {
+                    // Listed under Network as mounted now.
+                    reload_places_of(vec![this.places_target()]);
+                    this.go_to(folder, kind, select, cx);
+                }
+                None => cx.emit(ExplorerEvent::NetLogin(unc)),
+            });
+        })
+        .detach();
+        None
     }
 
     /// Error banner button: retry, or log in with credentials and then open.

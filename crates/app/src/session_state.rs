@@ -228,11 +228,18 @@ impl SessionState {
     /// servers: WSL distros and localhost already have their own place under This PC. Returns
     /// whether that changed the list.
     pub(crate) fn remember_share(&mut self, path: &Path, on: bool, removed: &[PathBuf]) -> bool {
-        if !on || arke_core::net::server_of(path).is_none() {
+        if !on {
             return false;
         }
-        let Some(share) = arke_core::net::share_root(path) else {
-            return false;
+        // Linux: a share is a folder gvfs mounts, gone after a restart; the list keeps its address,
+        // which mounts it again when opened.
+        let share = match arke_core::path::gvfs_share(path) {
+            Some(gvfs) => PathBuf::from(format!(r"\\{}\{}", gvfs.server, gvfs.share)),
+            None if arke_core::net::server_of(path).is_none() => return false,
+            None => match arke_core::net::share_root(path) {
+                Some(share) => share,
+                None => return false,
+            },
         };
         if self.net_places.first() == Some(&share)
             || removed.iter().any(|p| arke_core::path::same(p, &share))
@@ -1014,6 +1021,27 @@ mod tests {
             [p(r"\\nas\docs"), p(r"\\nas\media")]
         );
         assert!(!keeper.change_if(|st| st.tidy_shares(&removed)), "once");
+    }
+
+    /// Linux: a share opened in the folder gvfs mounted it in is kept by its address, which
+    /// outlives the folder (gone after a restart) and mounts it again when opened.
+    #[test]
+    #[cfg_attr(not(unix), ignore = "gvfs folders")]
+    fn a_gvfs_share_is_kept_by_its_address() {
+        let mut s = SessionState::default();
+        let none: [PathBuf; 0] = [];
+        let root = "/run/user/1000/gvfs/smb-share:server=130.12.16.153,share=usb_transfers";
+        assert!(s.remember_share(&PathBuf::from(format!("{root}/Ai Lin")), true, &none));
+        assert!(
+            !s.remember_share(Path::new(root), true, &none),
+            "first already"
+        );
+        assert_eq!(s.net_places, [p(r"\\130.12.16.153\usb_transfers")]);
+        assert!(!s.remember_share(Path::new("/home/me/docs"), true, &none));
+        assert!(
+            !s.remember_share(&PathBuf::from(format!("{root}/x")), false, &none),
+            "remembering folders is off"
+        );
     }
 
     /// Opening a share puts it first; one opened again moves to the front, and when the list is
