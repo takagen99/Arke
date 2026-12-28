@@ -36,7 +36,6 @@ use gpui::{
     MouseUpEvent, Pixels, ScrollDelta, ScrollEvent, StrikethroughStyle, StyledText, Task,
     UnderlineStyle, Window, canvas, div, prelude::*, px,
 };
-use rust_i18n::t;
 
 use crate::theme;
 
